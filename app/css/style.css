@@ -4933,6 +4933,16 @@ body.dark-mode .sv-card h4 { color: var(--gold-light); }
 .sv-list { margin-top: 10px; }
 .sv-item { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 8px; background: var(--card-bg); display: flex; flex-direction: column; gap: 4px; }
 .sv-item small { opacity: .75; font-size: 12px; line-height: 1.8; }
+.fk-day { border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; background: var(--card-bg); overflow: hidden; }
+.fk-day.is-today { border-color: var(--gold); box-shadow: var(--raised-sm); }
+.fk-day-h { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--paper-alt); border-bottom: 1px solid var(--line); }
+.fk-day-h span { background: var(--gold); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+.fk-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px dashed var(--line); }
+.fk-day-h + .fk-row { border-top: 0; }
+.fk-time { display: flex; flex-direction: column; align-items: center; min-width: 54px; line-height: 1.5; direction: ltr; }
+.fk-time small { opacity: .65; font-size: 11px; }
+.fk-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.fk-info small { opacity: .75; font-size: 12px; line-height: 1.7; }
 .sv-q-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .sv-q.st-pending { border-color: var(--gold); }
 .sv-q.st-rejected { border-color: var(--danger); }
@@ -6031,5 +6041,16 @@ body.dark-mode .qs-ar .qf-r, body.dark-mode .ayah-arabic .qf-r { color: #ff6b6b;
 .fk-sh .neg, .fk-sh td.neg { color: var(--danger, #d6384f); font-weight: 600; }
 .fk-sh-desc { border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12px; margin-top: 8px; min-height: 40px; }
 .fk-sh-desc span { opacity: .7; }
+@media print { .fk-disc-list { display: none !important; } }
 .fk-sh-sign { display: flex; justify-content: space-around; margin-top: 12px; padding-bottom: 34px; font-size: 12px; opacity: .75; text-align: center; }
 @media print { .fk-sh-wrap { overflow: visible; } .fk-sh { min-width: 0; } }
+
+/* گزارش و رصد حضور و غیاب همهٔ کلاس‌ها (مدیر/معاون) */
+.fk-ar { margin-top: 8px; }
+.fk-ar-ov { width: 100%; font-size: 12px; text-align: center; margin-bottom: 8px; }
+.fk-ar-cls { border: 1px solid var(--line); border-radius: 14px; margin-top: 8px; background: var(--card-bg); overflow: hidden; }
+.fk-ar-cls > summary { padding: 10px 12px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--paper-alt); }
+.fk-ar-st { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-top: 1px dashed var(--line); }
+.fk-ar-st > b { min-width: 120px; }
+.fk-ar-st small { opacity: .8; font-size: 11px; }
+@media print { .fk-ar-cls { break-inside: avoid; } .fk-ar-cls:not([open]) > .fk-ar-st { display: flex; } }

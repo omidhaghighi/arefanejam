@@ -20,8 +20,8 @@ html,body{margin:0;padding:0;background:#FDFDFD}
 html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
 </style>
 <link rel="preload" as="image" href="intro/intro-logo.png">
-<link rel="stylesheet" href="css/style.css?v=177" media="print" onload="this.media='all';window.__cssOk=1" onerror="window.__cssOk=1">
-<noscript><link rel="stylesheet" href="css/style.css?v=177"></noscript>
+<link rel="stylesheet" href="css/style.css?v=180" media="print" onload="this.media='all';window.__cssOk=1" onerror="window.__cssOk=1">
+<noscript><link rel="stylesheet" href="css/style.css?v=180"></noscript>
 <script>try{var __mc=parseInt(localStorage.getItem('arefanejam_more_cols'),10);if(__mc>=2&&__mc<=5)document.documentElement.setAttribute('data-more-cols',String(__mc));}catch(e){}</script>
 </head>
 <body>
@@ -1085,6 +1085,11 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
         <button id="set-silence-perm" class="ghost-btn small-btn hidden" type="button">🔓 اجازهٔ «مزاحم نشوید» برای بی‌صدای کامل</button>
         <p class="muted-text small" id="set-silence-msg" style="line-height:2;margin-top:6px"></p>
         <p class="muted-text small" id="set-native-msg" style="line-height:2;margin-top:6px"></p>
+      </div>
+      <div class="section-block" id="set-deeds-box">
+        <h3>🤲 محاسبهٔ اعمال روزانه</h3>
+        <label class="switch-row"><span>نمایش خودکار پنجرهٔ «محاسبه اعمال» در طول روز</span><input type="checkbox" id="set-deeds-popup-toggle"></label>
+        <p class="muted-text small" style="line-height:2">پیش‌فرض خاموش است. اگر روشن کنید، هر چند ساعت یک بار پنجرهٔ «امروز چه کار خوبی انجام دادی؟» نشان داده می‌شود. خودِ صفحهٔ «محاسبه اعمال» همیشه در دسترس است.</p>
       </div>
       <div class="section-block" id="set-widgets-box">
         <h3>🧩 ابزارک‌ها (صفحهٔ اصلی گوشی)</h3>
@@ -2359,7 +2364,7 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
    تا وقتی کلیپ تمام شد اپ آماده باشد. اگر صفحهٔ شروعی نباشد، بی‌درنگ بارگذاری می‌شوند.
    window.__arefScriptsDone: هر دو اسکریپت تمام شده‌اند (موفق یا خطا) — صفحهٔ شروع برای اپ خراب‌شده بی‌نهایت منتظر نمی‌ماند. */
 (function () {
-  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=267'], i = 0;
+  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=275'], i = 0;
   function next() {
     if (i >= list.length) { window.__arefScriptsDone = true; return; }
     var el = document.createElement('script'); el.src = list[i++];

@@ -2607,16 +2607,19 @@ async function checkQuranMissedPrompt() {
   try {
     const c = computeQuranMissed();
     if (!c.done || !c.miss.length) return;
-    let last = ''; try { last = localStorage.getItem(QURAN_MISSED_NOTIFIED_KEY) || ''; } catch (e) {}
-    if (last === String(c.miss.length)) return;
+    // حداکثر یک‌بار در هر ۲۴ ساعت (چه «بعداً» بزند چه نزند، و چه تعداد آیهٔ مانده عوض شود)
+    let lastTs = 0; try { lastTs = Number(localStorage.getItem(QURAN_MISSED_NOTIFIED_KEY)) || 0; } catch (e) {}
+    const nowTs = Date.now();
+    if (lastTs && nowTs >= lastTs && nowTs - lastTs < 24 * 3600 * 1000) return;
     const modal = document.getElementById('quran-missed-modal'); if (!modal) return;
+    if (!modal.classList.contains('hidden')) return;
     const ranges = await quranMissedRanges(c.miss); if (!ranges.length) return;
     const names = {};
     for (const r of ranges.slice(0, 12)) { if (!names[r.s]) { try { names[r.s] = await getSurahNameByNumber(r.s); } catch (e) { names[r.s] = 'سورهٔ ' + r.s; } } }
     const list = ranges.slice(0, 12).map((r) => '<li>' + calEsc(names[r.s] || '') + ' — آیهٔ ' + toPersianDigits(r.a) + (r.b > r.a ? ' تا ' + toPersianDigits(r.b) : '') + '</li>').join('') + (ranges.length > 12 ? '<li>و ' + toPersianDigits(ranges.length - 12) + ' بخش دیگر…</li>' : '');
     document.getElementById('quran-missed-text').innerHTML = '🌟 به پایان قرآن رسیدید! ولی <b>' + toPersianDigits(c.miss.length) + '</b> آیه را هنوز نخوانده‌اید؛ برای اینکه ختم‌تان کامل شود، این بخش‌ها مانده است:<ul class="qm-list">' + list + '</ul>';
     const r0 = ranges[0]; modal.dataset.s = r0.s; modal.dataset.a = r0.a; modal.dataset.n = names[r0.s] || '';
-    try { localStorage.setItem(QURAN_MISSED_NOTIFIED_KEY, String(c.miss.length)); } catch (e) {}
+    try { localStorage.setItem(QURAN_MISSED_NOTIFIED_KEY, String(Date.now())); } catch (e) {}
     modal.classList.remove('hidden');
   } catch (e) {}
 }
@@ -5525,7 +5528,13 @@ function showDeedsPopup() {
 function closeDeedsPopup() {
   document.getElementById('deeds-popup').classList.add('hidden');
 }
+/* پنجرهٔ خودکار «محاسبه اعمال»: پیش‌فرض خاموش؛ فقط اگر کاربر از «تنظیمات» روشن کرده باشد نمایش داده می‌شود. */
+const DEEDS_POPUP_ENABLED_KEY = 'arefanejam_deeds_popup_enabled';
+function deedsPopupEnabled() {
+  try { return localStorage.getItem(DEEDS_POPUP_ENABLED_KEY) === '1'; } catch (e) { return false; }
+}
 function checkDeedsPopupDue() {
+  if (!deedsPopupEnabled()) return;
   const popup = document.getElementById('deeds-popup');
   if (!popup || !popup.classList.contains('hidden')) return;
   let last = Number(localStorage.getItem(DEEDS_POPUP_LAST_KEY) || 0);
@@ -15349,6 +15358,15 @@ function settingsOnTabOpen() {
   });
   const test = $('set-test-btn');
   if (test) test.addEventListener('click', () => { if (typeof window.openAzanTestPanel === 'function') window.openAzanTestPanel(); else msg('این بخش فقط در اپ اندروید کار می‌کند.'); });
+  /* ----- پنجرهٔ خودکار محاسبه اعمال (پیش‌فرض خاموش) ----- */
+  const dpTg = $('set-deeds-popup-toggle');
+  if (dpTg) {
+    dpTg.checked = deedsPopupEnabled();
+    dpTg.addEventListener('change', () => {
+      try { localStorage.setItem(DEEDS_POPUP_ENABLED_KEY, dpTg.checked ? '1' : '0'); } catch (e) {}
+      if (dpTg.checked) { try { localStorage.setItem(DEEDS_POPUP_LAST_KEY, String(Date.now())); } catch (e) {} } // شمارش فاصله از همین لحظه
+    });
+  }
   /* ----- بی‌صدا شدن گوشی هنگام نماز ----- */
   const silTg = $('set-silence-toggle'), silPerm = $('set-silence-perm'), silMsg = $('set-silence-msg');
   const sm = (t) => { if (silMsg) silMsg.textContent = t || ''; };
@@ -16919,7 +16937,7 @@ bnrLoad();
         if (!d.records.length) h += '<p class="muted-text small">هنوز حضور و غیابی ثبت نشده است.</p>';
         else {
           h += '<div class="stu-att-list">';
-          d.records.forEach((r) => { h += '<div class="stu-att-row"><span>' + esc(jal(r.att_date, true)) + '</span>' + attBadge(r.status) + (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '</div>'; });
+          d.records.forEach((r) => { h += '<div class="stu-att-row"><span>' + esc(jal(r.att_date, true)) + '</span>' + attBadge(r.status) + (r.class_name ? '<small>🏷️ ' + esc(r.class_name) + '</small>' : '') + (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '</div>'; });
           h += '</div>';
         }
         cur.innerHTML = h;
@@ -16957,7 +16975,7 @@ bnrLoad();
       box.innerHTML = '<p class="muted-text small center-block">در حال بارگذاری…</p>';
       try {
         const d = await stuFetch('/students/att/sheet', { scope_id: scopeId, date: date || '', class_id: classId || 0 });
-        S.sheet = { scope: scopeId, cls: classId || 0, date: d.date, today: d.today, name: d.scope_name, students: d.students, draft: {} };
+        S.sheet = { scope: scopeId, cls: classId || 0, date: d.date, today: d.today, name: d.scope_name, students: d.students, draft: {}, allowed: d.allowed !== false, blockMsg: d.block_msg || '', lessons: d.lessons || [] };
         d.students.forEach((x) => { S.sheet.draft[x.id] = { status: x.status || '', note: x.note || '' }; });
         renderSheet();
       } catch (e) { box.innerHTML = '<div class="stu-topbar"><button type="button" class="ghost-btn small-btn" data-stu="cancel">‹ بازگشت</button></div><p class="error-text center-block">' + esc(e.message) + '</p>'; }
@@ -16966,13 +16984,15 @@ bnrLoad();
       const sh = S.sheet; if (!sh) return;
       const box = $('stu-main');
       const atToday = sh.date >= sh.today;
-      let h = '<div class="stu-topbar"><button type="button" class="ghost-btn small-btn" data-stu="cancel">‹ بازگشت</button></div><div class="stu-card stu-sheet">';
+      let h = '<div class="stu-topbar"><button type="button" class="ghost-btn small-btn" data-stu="' + (sh.duty ? 'sv-duty-today' : 'cancel') + '">‹ بازگشت</button></div><div class="stu-card stu-sheet">';
       h += '<h3>حضور و غیاب' + (sh.name ? ' — ' + esc(sh.name) : '') + '</h3>';
-      h += '<div class="stu-datebar"><button type="button" class="ghost-btn small-btn" data-stu="sheet-prev">›</button><b>' + esc(jal(sh.date, true)) + '</b><button type="button" class="ghost-btn small-btn" data-stu="sheet-next"' + (atToday ? ' disabled' : '') + '>‹</button></div>';
+      if (sh.duty) h += '<div class="stu-datebar"><b>' + esc(jal(sh.date, true)) + '</b></div>'; else h += '<div class="stu-datebar"><button type="button" class="ghost-btn small-btn" data-stu="sheet-prev">›</button><b>' + esc(jal(sh.date, true)) + '</b><button type="button" class="ghost-btn small-btn" data-stu="sheet-next"' + (atToday ? ' disabled' : '') + '>‹</button></div>';
       const nLv = sh.students.filter((x) => x.leave).length;
       if (nLv) h += '<p class="stu-leave-note">🏖️ ' + fa(nLv) + ' دانش‌آموز در این روز مرخصی‌اند و حضور و غیابشان لازم نیست.</p>';
-      if (!sh.students.length) h += '<p class="muted-text small">دانش‌آموزی زیر نظر این بخش تعریف نشده است.</p>';
+      if (!sh.allowed) h += '<p class="stu-leave-note">📅 ' + esc(sh.blockMsg || 'طبق برنامهٔ هفتگی در این روز کلاسی نیست.') + '</p>';
+      else if (!sh.students.length) h += '<p class="muted-text small">دانش‌آموزی زیر نظر این بخش تعریف نشده است.</p>';
       else {
+        if (sh.lessons.length) h += '<p class="muted-text small">📅 برنامهٔ این روز: ' + sh.lessons.map((l) => esc(l.subject) + ' (' + fa(l.start) + '–' + fa(l.end) + (l.teacher ? ' · ' + esc(l.teacher) : '') + ')').join('، ') + '</p>';
         h += '<div class="stu-sheet-tools"><button type="button" class="ghost-btn small-btn" data-stu="sheet-all">✅ همه حاضر</button></div><div class="stu-sheet-list">';
         sh.students.forEach((x) => {
           const dr = sh.draft[x.id] || { status: '', note: '' };
@@ -16994,7 +17014,7 @@ bnrLoad();
       if (!items.length) { err.textContent = 'وضعیتی انتخاب نشده است.'; return; }
       const btn = $('stu-sheet-save'); btn.disabled = true;
       try {
-        const d = await stuFetch('/students/att/save', { date: sh.date, items });
+        const d = sh.duty ? await stuFetch('/duty/att_save', { items }) : await stuFetch('/students/att/save', { date: sh.date, items, class_id: sh.cls || 0 });
         const msg = d.saved ? ('حضور و غیاب ' + fa(d.saved) + ' نفر ذخیره شد' + (d.notified ? ' و برای ' + fa(d.notified) + ' ولی/سرپرست اعلان رفت.' : '؛ اما برای این دانش‌آموزان ولی/سرپرستی تعریف نشده است.')) : 'تغییری نسبت به قبل نبود.';
         try { await appAlert('stu_done', null, { text: msg, title: 'انجام شد', icon: '✅', tone: 'success' }); } catch (e) {}
       } catch (e) { err.textContent = e.message || 'ذخیره نشد.'; }
@@ -17018,6 +17038,7 @@ bnrLoad();
         h += field('نام و نام خانوادگی', '<input type="text" id="stu-f-name" maxlength="80">');
         if (S.me.nid_login) h += field('کد ملی (۱۰ رقم؛ همین کد، نام کاربری فرد می‌شود)', '<input type="text" id="stu-f-user" dir="ltr" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="مثلاً ۰۰۱۲۳۴۵۶۷۸">');
         else h += field('نام کاربری (انگلیسی)', '<input type="text" id="stu-f-user" dir="ltr" maxlength="32" autocapitalize="none" autocomplete="off" placeholder="مثلاً ali.rezaei">');
+        if (S.me.nid_login && (S.me.role === 'manager' || S.me.role === 'deputy')) h += '<label class="stu-f stu-f-check" id="stu-f-foreign-wrap" style="display:none"><input type="checkbox" id="stu-f-foreign"> <span>🌍 این دانش‌آموز از اتباع خارج از کشور است (کد ملی ندارد)</span></label>';
         h += field('رمز عبور (حداقل ۶ نویسه)', '<input type="text" id="stu-f-pass" dir="ltr" maxlength="100" autocomplete="off">');
         h += field('تلفن (اختیاری)', '<input type="tel" id="stu-f-phone" dir="ltr" maxlength="20">');
         h += field('توضیحات (اختیاری)', '<textarea id="stu-f-info" rows="3" maxlength="1000"></textarea>');
@@ -17051,6 +17072,19 @@ bnrLoad();
           feat.textContent = it && it.features && it.features.length ? 'امکانات این نقش: ' + it.features.join('، ') : '';
         };
         if (sel) { sel.addEventListener('change', showFeat); showFeat(); }
+        const fw = $('stu-f-foreign-wrap'), fc = $('stu-f-foreign'), fu = $('stu-f-user');
+        if (fw && fc && fu && sel) {   // اتباع: فقط مدیر/معاون و فقط برای نقش دانش‌آموز؛ پیش‌فرض (تیک نخورده) = کد ملی
+          const lab = fu.parentNode.querySelector('span'), labNid = lab ? lab.textContent : '';
+          const upd = () => {
+            const isStu = sel.value === 'student';
+            fw.style.display = isStu ? '' : 'none';
+            if (!isStu) fc.checked = false;
+            if (lab) lab.textContent = fc.checked ? 'شمارهٔ شناسایی دانش‌آموز (هر عدد؛ همین عدد، نام کاربری او می‌شود)' : labNid;
+            fu.maxLength = fc.checked ? 32 : 10;
+            fu.placeholder = fc.checked ? 'مثلاً ۱۲۳۴۵۶۷' : 'مثلاً ۰۰۱۲۳۴۵۶۷۸';
+          };
+          sel.addEventListener('change', upd); fc.addEventListener('change', upd); upd();
+        }
       }
     }
     async function submitForm(kind, u) {
@@ -17059,7 +17093,7 @@ bnrLoad();
       const btn = $('stu-f-save'); btn.disabled = true;
       try {
         if (kind === 'add') {
-          await stuFetch('/students/save', { role: val('stu-f-role'), parent_id: u.id, full_name: val('stu-f-name'), username: val('stu-f-user'), password: val('stu-f-pass'), phone: val('stu-f-phone'), info: val('stu-f-info'), relation: val('stu-f-rel') });
+          await stuFetch('/students/save', { role: val('stu-f-role'), parent_id: u.id, full_name: val('stu-f-name'), username: val('stu-f-user'), password: val('stu-f-pass'), phone: val('stu-f-phone'), info: val('stu-f-info'), relation: val('stu-f-rel'), foreign: ($('stu-f-foreign') && $('stu-f-foreign').checked) ? 1 : 0 });
         } else if (kind === 'edit') {
           const body = { id: u.id, password: val('stu-f-pass') };
           if ($('stu-f-name')) { body.full_name = val('stu-f-name'); body.phone = val('stu-f-phone'); body.info = val('stu-f-info'); body.relation = val('stu-f-rel'); }
@@ -17076,7 +17110,7 @@ bnrLoad();
         if (kind === 'password') { try { await appAlert('stu_done', null, { text: 'رمز عبور شما تغییر کرد.', title: 'انجام شد', icon: '✅', tone: 'success' }); } catch (e) {} }
       } catch (e) {
         err.textContent = e.message || 'ذخیره نشد.'; btn.disabled = false;
-        if (kind === 'add' && e.code === 'dup_nid') {
+        if (kind === 'add' && e.code === 'dup_nid' && !($('stu-f-foreign') && $('stu-f-foreign').checked)) {
           const nid = val('stu-f-user');
           err.insertAdjacentHTML('afterend', '<button type="button" class="ghost-btn" id="stu-f-review" style="width:100%;margin-bottom:8px">🔍 درخواست بررسی (اگر کد ملی را درست می‌دانید)</button>');
           $('stu-f-review').onclick = async () => {
@@ -18181,12 +18215,14 @@ bnrLoad();
     }
     function fkShowMenu() {
       if (!S.me) return;
-      svStop(); fkClosePop();
+      svStop(); fkClosePop(); dutyEnsure();
       const r = S.me.role;
       const limited = ['janitor', 'driver', 'accountant'].indexOf(r) !== -1;
       let h = '<div class="fk-menu"><p class="fk-hello">سلام ' + esc(S.me.full_name) + ' <small>(' + esc(S.me.role_label || LABEL[r] || '') + ')</small></p>';
+      if (FK.duty && FK.duty.on_duty) h += '<div style="background:#fff3d1;color:#7a4b00;border:1px solid #f0c36a;border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700">🛡️ امروز کشیک شماست — برای حضور و غیاب و امتیاز دادن وارد «کشیک» شوید.</div>';
       if (!limited) h += '<div class="fk-grid">' + FK_TILES.map((t) => fkTile(t, 'data-stu="sv-fk-tile" data-k')).join('') + '</div>';
       h += '<div class="fk-extra">';
+      if (FK.duty && (FK.duty.can_manage || FK.duty.on_duty)) h += '<button type="button" class="sv-menu-item" data-stu="sv-duty"><span class="sv-mi-ic">🛡️</span><span class="sv-mi-main"><b>کشیک</b><small>' + (FK.duty.on_duty ? 'امروز کشیک شماست؛ حضور و غیاب و امتیاز' : 'تعیین برنامهٔ کشیک پرسنل') + '</small></span></button>';
       h += '<button type="button" class="sv-menu-item" data-stu="sv-home"><span class="sv-mi-ic">🏫</span><span class="sv-mi-main"><b>خدمات مدرسه</b><small>تیکت، ثبت نمره، انضباطی، شهریه، سرویس، کلاس‌بندی</small></span></button>';
       const un = S.me.unread || 0;
       h += '<button type="button" class="sv-menu-item" data-stu="sv-fk-prof"><span class="sv-mi-ic">👤</span><span class="sv-mi-main"><b>حساب من و کاربران</b><small>' + (r === 'parent' ? 'اعلان‌ها و وضعیت فرزند' : 'پروفایل، زیرمجموعه‌ها، افزودن کاربر') + '</small></span>' + (un ? '<span class="sv-badge">' + fa(un) + '</span>' : '') + '</button>';
@@ -18196,7 +18232,7 @@ bnrLoad();
     }
     async function fkGo(k) {
       try {
-        const map = { sched: 'sv-fk-sc', att: 'sv-fk-att', notice: 'sv-fk-nt', points: 'sv-fk-pt', card: 'sv-fk-cd', progress: 'sv-fk-pg', live: 'sv-fk-lv', exam: 'sv-fk-ex' };
+        const map = { sched: 'sv-fk-sc-all', att: 'sv-fk-att', notice: 'sv-fk-nt', points: 'sv-fk-pt', card: 'sv-fk-cd', progress: 'sv-fk-pg', live: 'sv-fk-lv', exam: 'sv-fk-ex' };
         const f = SVA[map[k]]; if (!f) { fkShowMenu(); return; }
         await f(null, 0);
       } catch (e) { svErr(e); }
@@ -18217,6 +18253,38 @@ bnrLoad();
     const fkSid = () => (S.me.role === 'student' ? S.me.id : (S.me.role === 'parent' ? ((S.me.linked && S.me.linked.id) || 0) : 0));
 
     /* ---------- برنامهٔ هفتگی ---------- */
+    /* نمای کلی هفته: همهٔ درس‌ها، ساعت‌ها و روزها یک‌جا (بدون لمس‌های پشت‌سرهم) */
+    SVA['sv-fk-sc-all'] = async () => {
+      svLoading('📅 برنامه هفتگی', fkBack);
+      const d = await stuFetch('/sp/sched/list', { all: 1 });
+      let items = d.all_items;
+      if (!Array.isArray(items)) { /* سایت هنوز نسخهٔ قدیمی افزونه را دارد: برنامهٔ هر کلاس جدا گرفته می‌شود */
+        items = [];
+        const parts = await Promise.all((d.classes || []).map((c) => stuFetch('/sp/sched/list', { class_id: c.id })));
+        parts.forEach((p, i) => (p.items || []).forEach((x) => items.push(Object.assign({}, x, { class_id: d.classes[i].id }))));
+      }
+      const names = {}; (d.classes || []).forEach((c) => { names[c.id] = c.name; });
+      const multi = (d.classes || []).length > 1;
+      const today = (new Date().getDay() + 1) % 7;
+      let h = '';
+      if (!d.classes.length) h = '<p class="muted-text small">هنوز کلاسی برای شما تعریف نشده است.' + (d.can_edit ? ' ابتدا از «خدمات مدرسه ← کلاس‌بندی» کلاس بسازید.' : '') + '</p>';
+      else {
+        if (!items.length) h += '<p class="muted-text small">هنوز برنامه‌ای ثبت نشده است.</p>';
+        for (let w = 0; w < 7; w++) {
+          const rows = items.filter((x) => x.wday === w).sort((a, b) => String(a.start_t).localeCompare(String(b.start_t)) || String(names[a.class_id] || '').localeCompare(String(names[b.class_id] || '')));
+          if (!rows.length) continue;
+          h += '<div class="fk-day' + (w === today ? ' is-today' : '') + '"><div class="fk-day-h"><b>' + FK_DAYS[w] + '</b>' + (w === today ? '<span>امروز</span>' : '') + '</div>';
+          rows.forEach((x) => {
+            h += '<div class="fk-row"><div class="fk-time"><b>' + fa(x.start_t) + '</b><small>' + fa(x.end_t) + '</small></div><div class="fk-info"><b>' + esc(x.subject) + '</b>' + ((multi || x.teacher) ? '<small>' + (multi ? '🏷️ ' + esc(names[x.class_id] || '') : '') + (multi && x.teacher ? ' · ' : '') + (x.teacher ? '👨‍🏫 ' + esc(x.teacher) : '') + '</small>' : '') + '</div></div>';
+          });
+          h += '</div>';
+        }
+        if (d.can_edit) {
+          h += '<h4>✏️ ویرایش برنامهٔ هر کلاس</h4><div class="sv-btns">' + d.classes.map((c) => svBtn('sv-fk-sc', esc(c.name), svId(c.id), 'ghost-btn small-btn')).join('') + '</div>';
+        }
+      }
+      svShell('📅 برنامه هفتگی', fkBack, h);
+    };
     SVA['sv-fk-sc'] = async (t, id) => {
       if (id) FK.cls = id;
       svLoading('📅 برنامه هفتگی', fkBack);
@@ -18225,6 +18293,7 @@ bnrLoad();
       let h = '';
       if (!d.classes.length) h = '<p class="muted-text small">هنوز کلاسی برای شما تعریف نشده است.' + (d.can_edit ? ' ابتدا از «خدمات مدرسه ← کلاس‌بندی» کلاس بسازید.' : '') + '</p>';
       else {
+        h += '<div class="sv-btns">' + svBtn('sv-fk-sc-all', '🗓️ نمای کلی هفته', '', 'secondary-btn small-btn') + '</div>';
         if (d.classes.length > 1) h += '<div class="sv-btns">' + d.classes.map((c) => svBtn('sv-fk-sc', esc(c.name), svId(c.id), c.id === d.class_id ? 'secondary-btn small-btn' : 'ghost-btn small-btn')).join('') + '</div>';
         else h += '<p class="muted-text small">کلاس: <b>' + esc(d.classes[0].name) + '</b></p>';
         if (!d.items.length) h += '<p class="muted-text small">هنوز برنامه‌ای ثبت نشده است.</p>';
@@ -18267,11 +18336,72 @@ bnrLoad();
         svShell('📋 حضور و غیاب', fkBack, '<div id="stu-att-box" data-sid="' + sid + '"></div>');
         loadAttBox(); return;
       }
+      if (inRoles(['head', 'manager', 'deputy'])) { await SVA['sv-fk-ar'](); return; }   /* مدیر/معاون: اول گزارش و رصد همهٔ کلاس‌ها */
+      await SVA['sv-fk-att-rec']();
+    };
+    SVA['sv-fk-att-rec'] = async () => {
       if (!S.me.can_att) { svShell('📋 حضور و غیاب', fkBack, '<p class="muted-text small">ثبت حضور و غیاب برای نقش شما فعال نیست.</p>'); return; }
       svLoading('📋 حضور و غیاب', fkBack);
       const d = await stuFetch('/sp/classes', {});
       if (d.classes.length) { await SVA['sv-cls'](); return; }
       await openSheet(S.me.id, '');
+    };
+
+    /* ---------- گزارش و رصد حضور و غیاب همهٔ کلاس‌ها (رئیس/مدیر/معاون) ---------- */
+    const FK_AR = { from: '', to: '', cls: 0, text: '' };
+    SVA['sv-fk-ar-p'] = async (t) => {
+      const k = t.getAttribute('data-p'), e = new Date(), s = new Date();
+      if (k === 'yest') { e.setDate(e.getDate() - 1); s.setDate(s.getDate() - 1); }
+      else if (k !== 'today') s.setDate(s.getDate() - ((parseInt(k, 10) || 7) - 1));
+      FK_AR.from = fmtD(s); FK_AR.to = fmtD(e); await SVA['sv-fk-ar']();
+    };
+    SVA['sv-fk-ar-d'] = async () => { const v = gv('fk-ar-d'); if (!v) return; FK_AR.from = v; FK_AR.to = v; await SVA['sv-fk-ar'](); };
+    SVA['sv-fk-ar-c'] = async () => { FK_AR.cls = parseInt(gv('fk-ar-c'), 10) || 0; await SVA['sv-fk-ar'](); };
+    SVA['sv-fk-ar-print'] = async () => { try { window.print(); } catch (e) { throw new Error('چاپ در این دستگاه پشتیبانی نمی‌شود؛ از «کپی متن» استفاده کنید.'); } };
+    SVA['sv-fk-ar-copy'] = async () => {
+      try { await navigator.clipboard.writeText(FK_AR.text); }
+      catch (e) { const ta = document.createElement('textarea'); ta.value = FK_AR.text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove(); }
+      try { appAlert('fk_copied', null, { text: 'متن گزارش کپی شد.', title: 'کپی شد', icon: '✅', tone: 'ok' }); } catch (e3) {}
+    };
+    SVA['sv-fk-ar'] = async () => {
+      svLoading('📋 حضور و غیاب', fkBack);
+      const d = await stuFetch('/sp/att_report', { from: FK_AR.from, to: FK_AR.to, class_id: FK_AR.cls });
+      FK_AR.from = d.from; FK_AR.to = d.to;
+      const single = d.from === d.to, lines = [];
+      const cnts = (c) => ['present', 'absent', 'late', 'excused'].map((k) => '<span class="stu-att stu-att-' + k + '">' + ATT[k][1] + ' ' + fa(c[k] || 0) + '</span>').join(' ');
+      let h = '<div class="sv-btns">' + [['today', 'امروز'], ['yest', 'دیروز'], ['7', '۷ روز اخیر'], ['30', '۳۰ روز اخیر']].map((x) => '<button type="button" class="ghost-btn small-btn" data-stu="sv-fk-ar-p" data-p="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+      h += '<div class="sv-filter"><input type="date" id="fk-ar-d" dir="ltr" value="' + (single ? esc(d.from) : '') + '">' + svBtn('sv-fk-ar-d', 'نمایش روز', '', 'secondary-btn small-btn') + '</div>';
+      h += '<div class="sv-filter"><select id="fk-ar-c"><option value="0">همهٔ کلاس‌ها</option>' + d.all_classes.map((c) => '<option value="' + c.id + '"' + (c.id === FK_AR.cls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' + svBtn('sv-fk-ar-c', 'نمایش کلاس', '', 'secondary-btn small-btn') + '</div>';
+      h += '<div class="fk-card-print fk-ar"><p class="muted-text small">' + (single ? '📅 ' + esc(jal(d.from, true)) : '📅 از ' + esc(jal(d.from)) + ' تا ' + esc(jal(d.to))) + '</p>';
+      lines.push('گزارش حضور و غیاب — ' + (single ? jal(d.from, true) : jal(d.from) + ' تا ' + jal(d.to)));
+      if (d.truncated) h += '<p class="error-text">تعداد رکوردها زیاد است؛ بازه را کوتاه‌تر کنید (فقط بخشی از رکوردها نمایش داده شد).</p>';
+      if (!d.classes.length) h += '<p class="muted-text small">کلاسی تعریف نشده است. ابتدا از «خدمات مدرسه ← کلاس‌بندی» کلاس بسازید.</p>';
+      else {
+        h += '<table class="fk-sh fk-ar-ov"><thead><tr><th>کلاس</th><th>معلم</th><th>✅</th><th>❌</th><th>⏰</th><th>📝</th>' + (single ? '<th>ثبت‌نشده</th>' : '') + '</tr></thead><tbody>';
+        d.classes.forEach((c) => {
+          h += '<tr><td class="fk-n">' + esc(c.name) + '</td><td>' + (c.teachers.length ? c.teachers.map((n) => esc(n)).join('، ') : '—') + '</td><td>' + fa(c.counts.present) + '</td><td>' + fa(c.counts.absent) + '</td><td>' + fa(c.counts.late) + '</td><td>' + fa(c.counts.excused) + '</td>' + (single ? '<td class="' + (c.unrecorded ? 'neg' : '') + '">' + (c.no_class ? 'کلاس ندارد' : (c.id ? fa(c.unrecorded) : '—')) + '</td>' : '') + '</tr>';
+          lines.push(c.name + ': حاضر ' + fa(c.counts.present) + '، غایب ' + fa(c.counts.absent) + '، تأخیر ' + fa(c.counts.late) + '، موجه ' + fa(c.counts.excused) + (single && c.id ? '، ثبت‌نشده ' + fa(c.unrecorded) : ''));
+        });
+        h += '</tbody></table>';
+        d.classes.forEach((c) => {
+          h += '<details class="fk-ar-cls"' + (FK_AR.cls ? ' open' : '') + '><summary><b>' + esc(c.name) + '</b> ' + cnts(c.counts) + (single && c.id && c.unrecorded ? ' <span class="neg">⚠️ ' + fa(c.unrecorded) + ' ثبت‌نشده</span>' : '') + '</summary>';
+          c.students.forEach((s) => {
+            let row = '<div class="fk-ar-st"><b>' + esc(s.name) + '</b>';
+            if (single) {
+              if (!s.recs.length) row += c.id ? '<span class="muted-text small">— ثبت نشده</span>' : '';
+              s.recs.forEach((r) => { row += '<span>' + attBadge(r.s) + (r.by ? ' <small>👨‍🏫 ' + esc(r.by) + '</small>' : '') + (r.n ? ' <small>' + esc(r.n) + '</small>' : '') + '</span>'; lines.push('  ' + s.name + ' — ' + (ATT[r.s] ? ATT[r.s][0] : r.s) + (r.by ? ' (ثبت: ' + r.by + ')' : '')); });
+            } else {
+              row += '<span>' + cnts(s.counts) + '</span>';
+              s.recs.filter((r) => r.s !== 'present').forEach((r) => { row += '<small>' + esc(jal(r.d)) + ' ' + (ATT[r.s] ? ATT[r.s][1] : '') + (r.by ? ' · ' + esc(r.by) : '') + '</small>'; });
+            }
+            h += row + '</div>';
+          });
+          h += '</details>';
+        });
+      }
+      h += '</div><div class="stu-actions">' + svBtn('sv-fk-ar-print', '🖨️ چاپ / ذخیره PDF') + svBtn('sv-fk-ar-copy', '📋 کپی متن') + svBtn('sv-fk-att-rec', '📝 ثبت حضور و غیاب کلاس‌ها', '', 'secondary-btn') + '</div>';
+      FK_AR.text = lines.join('\n');
+      svShell('📋 حضور و غیاب', fkBack, h);
     };
 
     /* ---------- اطلاعیه‌ها ---------- */
@@ -18380,6 +18510,139 @@ bnrLoad();
       await stuFetch('/sp/points/delete', { id }); await fkPtDetail();
     };
 
+    /* ---------- کشیک ----------
+       مدیر/معاون برنامهٔ هفتگیِ کشیک را از میان پرسنل تعیین می‌کنند؛ هر کس امروز کشیک است فقط برای امروز همهٔ دانش‌آموزان مجموعه را می‌بیند
+       و فقط حضور و غیاب و امتیاز می‌دهد. سرور: includes/class-duty.php (مسیرهای /duty/...). آلارم روز کشیک با همان سامانهٔ یادآوری یادداشت‌ها
+       (/note-reminders) برای همین دستگاه ثبت می‌شود. */
+    const DUTY = { day: -1, sched: null };
+    const DUTY_REM_KEY = 'arefanejam_duty_reminders';
+    async function dutySyncAlarms(dates) {
+      if (!S.me) return;
+      let reg = {}; try { reg = JSON.parse(localStorage.getItem(DUTY_REM_KEY) || '{}') || {}; } catch (e) { reg = {}; }
+      const uid = String(S.me.id), mine = reg[uid] || {}, want = {}, today = todayStr();
+      (dates || []).forEach((d) => { want['duty-' + d] = d; });
+      try {
+        for (const nid of Object.keys(want)) {
+          if (mine[nid]) continue;
+          const dt = parseD(want[nid]); if (!dt) continue; dt.setHours(7, 0, 0, 0);
+          await syncNoteReminder({ id: nid, title: '🛡️ امروز کشیک شماست', content: 'امروز ' + jal(want[nid], true) + ' نوبت کشیک شماست؛ از بخش «کشیک» حضور و غیاب و امتیاز دانش‌آموزان را ثبت کنید.', reminderAt: dt.getTime() });
+          mine[nid] = 1;
+        }
+        for (const nid of Object.keys(mine)) {
+          if (want[nid]) continue;
+          if (nid.slice(5) >= today) await syncNoteReminder({ id: nid, reminderAt: 0 });   /* دیگر کشیک نیست: آلارمِ ثبت‌شده لغو شود */
+          delete mine[nid];
+        }
+      } catch (e) { /* آلارم ثبت نشد؛ دفعهٔ بعد دوباره امتحان می‌شود */ }
+      reg[uid] = mine;
+      try { localStorage.setItem(DUTY_REM_KEY, JSON.stringify(reg)); } catch (e) {}
+    }
+    async function dutyLoad() {
+      if (!S.me || inRoles(['student', 'parent'])) { FK.duty = null; return false; }
+      if (FK.dutyUid !== S.me.id) { FK.duty = null; FK.dutyUid = S.me.id; }
+      const prev = FK.duty;
+      const d = await stuFetch('/duty/mine', {});
+      FK.duty = d; FK.dutyAt = Date.now();
+      dutySyncAlarms(d.dates || []);
+      return !prev || prev.on_duty !== d.on_duty || prev.can_manage !== d.can_manage;
+    }
+    function dutyEnsure() {
+      if (!S.me || inRoles(['student', 'parent']) || FK.dutyBusy) return;
+      if (FK.dutyUid === S.me.id && FK.dutyAt && Date.now() - FK.dutyAt < 60000) return;
+      FK.dutyBusy = true;
+      dutyLoad().then((changed) => { FK.dutyBusy = false; if (changed && $('stu-main') && $('stu-main').querySelector('.fk-menu')) fkShowMenu(); })
+        .catch(() => { FK.dutyBusy = false; FK.dutyAt = Date.now(); });
+    }
+    SVA['sv-duty'] = async () => {
+      svLoading('🛡️ کشیک', fkBack);
+      await dutyLoad();
+      const d = FK.duty || {};
+      if (!d.can_manage && !d.on_duty) { svShell('🛡️ کشیک', fkBack, '<p class="muted-text small">امروز کشیک شما نیست.</p>'); return; }
+      if (!d.can_manage) { await SVA['sv-duty-today'](); return; }
+      let h = d.on_duty ? '<p class="muted-text small">امروز کشیک خودِ شما هم هست.</p>' + svBtn('sv-duty-today', '🛡️ کشیک امروز من', '', 'secondary-btn sv-wide') : '';
+      h += svBtn('sv-duty-plan', '📅 برنامهٔ کشیک پرسنل', '', 'secondary-btn sv-wide');
+      svShell('🛡️ کشیک', fkBack, h);
+    };
+    /* تعیین کشیک (مدیر/معاون) */
+    SVA['sv-duty-plan'] = async () => {
+      svLoading('📅 برنامهٔ کشیک', 'sv-duty');
+      DUTY.sched = await stuFetch('/duty/schedule', {});
+      if (DUTY.day < 0 || DUTY.day > 6) DUTY.day = DUTY.sched.today_wday;
+      dutyPlanRender();
+    };
+    function dutyPlanRender() {
+      const d = DUTY.sched; if (!d) return;
+      const nm = {}; d.staff.forEach((s) => { nm[s.id] = s.name; });
+      let h = '<p class="muted-text small">برای هر روز هفته (شنبه تا جمعه) پرسنلی را که کشیک‌اند علامت بزنید و «ذخیرهٔ این روز» را بزنید. این برنامه هر هفته تکرار می‌شود و در روز کشیک برای همان فرد آلارم می‌رود.</p>';
+      for (let w = 0; w < 7; w++) {
+        const names = (d.days[w] || []).map((id) => nm[id]).filter(Boolean);
+        h += '<div class="sv-item"><b>' + FK_DAYS[w] + (w === d.today_wday ? ' (امروز)' : '') + '</b><small>' + (names.length ? esc(names.join('، ')) : 'کشیکی تعیین نشده') + '</small></div>';
+      }
+      h += '<h4>✏️ ویرایش کشیک یک روز</h4><div class="sv-btns">' + FK_DAYS.map((n, i) => svBtn('sv-duty-day', n, svId(i), i === DUTY.day ? 'secondary-btn small-btn' : 'ghost-btn small-btn')).join('') + '</div>';
+      if (!d.staff.length) h += '<p class="muted-text small">هنوز پرسنلی در این مجموعه تعریف نشده است.</p>';
+      else {
+        const on = d.days[DUTY.day] || [];
+        h += '<p class="muted-text small">کشیک‌های روز <b>' + FK_DAYS[DUTY.day] + '</b>:</p><div class="sv-chks">';
+        d.staff.forEach((s) => { h += '<label class="sv-chk"><input type="checkbox" class="duty-s" value="' + s.id + '"' + (on.indexOf(s.id) !== -1 ? ' checked' : '') + '> ' + esc(s.name) + ' <small>(' + esc(s.role_label) + ')</small></label>'; });
+        h += '</div>' + svBtn('sv-duty-save', 'ذخیرهٔ این روز', '', 'secondary-btn sv-wide');
+      }
+      svShell('📅 برنامهٔ کشیک', 'sv-duty', h);
+    }
+    SVA['sv-duty-day'] = async (t, id) => { DUTY.day = id; dutyPlanRender(); };
+    SVA['sv-duty-save'] = async (t) => {
+      const day = DUTY.day;
+      t.disabled = true;
+      try {
+        await stuFetch('/duty/save', { wday: day, user_ids: svPicked('duty-s') });
+        DUTY.sched = await stuFetch('/duty/schedule', {});
+        dutyPlanRender();
+        dutyLoad().catch(() => {});
+        try { await appAlert('stu_done', null, { text: 'کشیک روز ' + FK_DAYS[day] + ' ذخیره شد.', title: 'انجام شد', icon: '✅', tone: 'success' }); } catch (e) {}
+      } finally { t.disabled = false; }
+    };
+    /* کار کشیک امروز: حضور و غیاب و امتیاز برای همهٔ دانش‌آموزان مجموعه */
+    SVA['sv-duty-today'] = async () => {
+      const back = FK.duty && FK.duty.can_manage ? 'sv-duty' : fkBack;
+      svLoading('🛡️ کشیک امروز', back);
+      const d = await stuFetch('/duty/students', {});
+      let h = '<p class="muted-text small">امروز ' + esc(jal(d.date, true)) + ' کشیک شماست. در این بخش فقط حضور و غیاب و امتیاز دادن برای همهٔ دانش‌آموزان مجموعه ممکن است (' + fa(d.students.length) + ' دانش‌آموز).</p>';
+      h += svBtn('sv-duty-att', '📋 حضور و غیاب دانش‌آموزان', '', 'secondary-btn sv-wide');
+      h += svBtn('sv-duty-pt', '🏅 امتیاز دادن', '', 'secondary-btn sv-wide');
+      svShell('🛡️ کشیک امروز', back, h);
+    };
+    SVA['sv-duty-att'] = async () => {
+      svLoading('📋 حضور و غیاب', 'sv-duty-today');
+      const d = await stuFetch('/duty/students', {});
+      S.sheet = { duty: true, scope: S.me.id, cls: 0, date: d.date, today: d.today, name: 'کشیک امروز', students: d.students, draft: {}, allowed: true, blockMsg: '', lessons: [] };
+      d.students.forEach((x) => { S.sheet.draft[x.id] = { status: x.status || '', note: x.note || '' }; });
+      renderSheet();
+    };
+    SVA['sv-duty-pt'] = async () => {
+      svLoading('🏅 امتیاز دادن', 'sv-duty-today');
+      const d = await stuFetch('/duty/students', {});
+      let h = '<div class="sv-btns">' + svBtn('sv-fk-all', 'انتخاب همه', ' data-on="1"') + svBtn('sv-fk-all', 'هیچ‌کدام', ' data-on="0"') + '</div>';
+      h += '<div class="sv-chks">' + svChecks(d.students, 'fk-pt-s') + '</div>';
+      h += field('نوع', '<select id="fk-pt-c"><option value="study">📚 تحصیلی</option><option value="discipline">⚖️ انضباط</option><option value="extra">🎨 فوق‌برنامه</option></select>');
+      h += field('درس (اختیاری)', '<input type="text" id="fk-pt-sub" maxlength="80">');
+      h += field('امتیاز (مثبت یا منفی، مثلاً ۵ یا ‎-۳)', '<input type="text" inputmode="numeric" id="fk-pt-n" dir="ltr" placeholder="5">');
+      h += field('دلیل (اختیاری)', '<input type="text" id="fk-pt-r" maxlength="300">');
+      h += '<p class="muted-text small">برای اولیای هر دانش‌آموز اعلان ارسال می‌شود.</p>';
+      h += svBtn('sv-duty-pt-save', 'ثبت', '', 'secondary-btn sv-wide');
+      svShell('🏅 امتیاز دادن', 'sv-duty-today', h);
+    };
+    SVA['sv-duty-pt-save'] = async (t) => {
+      const ids = svPicked('fk-pt-s');
+      const n = parseInt(latin(gv('fk-pt-n')), 10);
+      if (!ids.length) throw new Error('حداقل یک دانش‌آموز را انتخاب کنید.');
+      if (!n) throw new Error('امتیاز را به‌صورت عدد وارد کنید.');
+      t.disabled = true;
+      try {
+        await stuFetch('/duty/points_save', { student_ids: ids, cat: gv('fk-pt-c'), pts: n, subject: gv('fk-pt-sub'), reason: gv('fk-pt-r') });
+        try { await appAlert('stu_done', null, { text: 'امتیاز برای ' + fa(ids.length) + ' دانش‌آموز ثبت شد.', title: 'انجام شد', icon: '✅', tone: 'success' }); } catch (e) {}
+        await SVA['sv-duty-today']();
+      } finally { t.disabled = false; }
+    };
+
     /* ---------- کارنامه ---------- */
     const FK_PERIOD = [[0, 'همهٔ سال'], [30, '۳۰ روز اخیر'], [90, '۹۰ روز اخیر'], [180, '۶ ماه اخیر']];
     SVA['sv-fk-cd-p'] = async (t) => { FK.cardDays = parseInt(t.getAttribute('data-d'), 10) || 0; await SVA['sv-fk-cd-go'](); };
@@ -18431,6 +18694,12 @@ bnrLoad();
         lines.push('معدل کل: ' + fkNum(d.overall) + ' (' + d.level + ')');
       }
       h += '<table class="fk-sh-info fk-sh-sum"><tr><th>غیبت</th><td>' + fa(a.absent || 0) + '</td><th>تأخیر</th><td>' + fa(a.late || 0) + '</td><th>مرخصی</th><td>' + fa(a.excused || 0) + '</td></tr><tr><th>کل امتیاز</th><td>' + fkPts(d.points) + '</td><th>رتبهٔ امتیاز در کلاس</th><td colspan="3">' + (d.rank ? fa(d.rank) + ' از ' + fa(d.rank_of) : '-') + '</td></tr></table>';
+      const dc = d.discipline || {}, dcTotal = (dc.praise || 0) + (dc.warning || 0) + (dc.violation || 0);
+      h += '<table class="fk-sh-info fk-sh-sum"><tr><th>🌟 تشویق</th><td>' + fa(dc.praise || 0) + '</td><th>⚠️ تذکر</th><td>' + fa(dc.warning || 0) + '</td><th>🚫 مورد انضباطی</th><td>' + fa(dc.violation || 0) + '</td></tr></table>';
+      lines.push('موارد انضباطی — تشویق: ' + fa(dc.praise || 0) + '، تذکر: ' + fa(dc.warning || 0) + '، مورد انضباطی: ' + fa(dc.violation || 0));
+      if ((d.discipline_items || []).length) {   /* فقط مدیر/معاون: جزئیات همین‌جا، بدون رفتن به بخش موارد انضباطی؛ در چاپ نمی‌آید */
+        h += '<div class="fk-disc-list"><div class="fk-sh-cls">⚖️ جزئیات موارد انضباطی</div>' + d.discipline_items.map((x) => '<div class="sv-item"><b>' + (DISC_IC[x.kind] || '') + ' ' + esc(({ praise: 'تشویق', warning: 'تذکر', violation: 'مورد انضباطی' })[x.kind] || x.kind) + '</b><span>' + esc(x.body) + '</span><small>📅 ' + esc(jal(x.date, true)) + (x.by ? ' · ثبت‌کننده: ' + esc(x.by) : '') + '</small></div>').join('') + '</div>';
+      }
       const lv = d.level, desc = !lv ? '' : (d.overall >= 16 ? 'عملکرد دانش‌آموز بسیار خوب است؛ ادامه دهد.' : d.overall >= 12 ? 'عملکرد قابل قبول است؛ با تلاش بیشتر می‌تواند پیشرفت کند.' : 'نیاز به تلاش و پیگیری بیشتر دارد؛ همکاری اولیا توصیه می‌شود.');
       if (desc) h += '<div class="fk-sh-desc"><span>توصیف مربی:</span> ' + esc(desc) + '</div>';
       h += '<div class="fk-sh-sign"><div>مهر و امضای مدیر</div><div>امضای معاون</div><div>امضای اولیا</div></div></div>';
@@ -22097,20 +22366,12 @@ function qcfSyncFs() {
   }
   wire();
 
-  /* با باز شدن اپ: همهٔ اعلان‌های خوانده‌نشده (از جمله یادآوری‌هایی که وقتی اپ بسته بود رسیده‌اند) فوراً نشان داده می‌شوند */
-  var autoAt = 0;
-  function onForeground(auto) {
+  /* با باز شدن اپ فقط عدد روی زنگوله به‌روز می‌شود؛ فهرست فقط با لمس زنگوله باز می‌شود (نه خودکار). */
+  function onForeground() {
     var H = hub();
     if (H && H.clearShade) H.clearShade().catch(function () {});
     window.arefGoPoll();
-    load().then(function () {
-      if (auto && unread() > 0 && Date.now() - autoAt > 30000 && Date.now() - lastOpen > 8000) {
-        var ov = $('nc-overlay');
-        var busy = ov && !ov.classList.contains('hidden');
-        var am = $('alarm-modal');
-        if (!busy && !(am && !am.classList.contains('hidden'))) { autoAt = Date.now(); open(); }
-      }
-    });
+    load();
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) onForeground(true); });
   setTimeout(function () { onForeground(true); }, 2500);
