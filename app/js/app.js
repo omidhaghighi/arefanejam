@@ -520,7 +520,7 @@ var moreIconsData = { shape: 'round', icons: {} }; // بیشتر: تصویر د�
 var moreIconsLastLoad = 0;
 const API_STATIC_RE = /^\/(books|daily-deeds|dhikrs|duas|gallery|mokatib\/icon|more-icons|social-links|theme|zakat|activities|ads-page|ad-banners|bottom-nav|hamburger-menu|shariq\/settings|azan-exceptions)$/;
 const API_STATIC_TTL = 12 * 3600 * 1000;
-const API_OFFLINE_CACHE_RE = /^\/(azan-exceptions|books|daily-deeds|dhikrs|duas|events|gallery|mokatib\/icon|mokatib\/public-tree|mokatib\/slider|news|ramadan|hamburger-menu|more-icons|social-links|theme|shariq\/settings|khatm\/settings|feedback\/settings|zakat|activities|ads-page|ad-banners|bottom-nav|students\/settings)$/;
+const API_OFFLINE_CACHE_RE = /^\/(azan-exceptions|books|daily-deeds|dhikrs|duas|events|gallery|mokatib\/icon|mokatib\/public-tree|mokatib\/slider|news|ramadan|hamburger-menu|more-icons|social-links|theme|shariq\/settings|khatm\/settings|feedback\/settings|zakat|fitra|activities|ads-page|ad-banners|bottom-nav|students\/settings)$/;
 // مسیرهایی که پارامتر آدرس (مثل league یا device_id) جزو هویتشان است؛ کلید ذخیره با کل آدرس ساخته می‌شود
 const API_OFFLINE_QUERY_RE = /^\/(contest\/(settings|board|season)|khatm\/list|shariq\/categories|app-share)$/;
 // نسخهٔ پشتیبان همهٔ این اطلاعات در «کش» گوشی (نه localStorage): ظرفیتش بزرگ است و با پر شدن localStorage از بین نمی‌رود.
@@ -820,6 +820,9 @@ function switchToTab(tabName, opts) {
   if (tabName === 'quran-report') renderQuranReportTab();
   if (tabName === 'date-converter') populateConverterSelects();
   if (tabName === 'zakat-calc') { loadZakatExtra(); renderZakatCharityCards(); if (navigator.onLine) loadCharitySettings(); }
+  if (tabName === 'zakat-detail') { try { window.zdOnOpen && window.zdOnOpen(); } catch (e) {} renderZdCharity(); if (navigator.onLine) loadCharitySettings(); }
+  if (tabName === 'ramadan-countdown') { try { window.frOnRamadan && window.frOnRamadan(); } catch (e) {} }
+  if (tabName === 'fitra') { try { window.frOnOpen && window.frOnOpen(); } catch (e) {} renderFitraCharity(); if (navigator.onLine) loadCharitySettings(); }
   if (tabName === 'sajdah-list') renderSajdahList();
   if (tabName === 'duas') duasOpen();
   if (tabName === 'news-list') loadNewsList();
@@ -8988,6 +8991,215 @@ function zkFmt(n) { return toPersianDigits(Math.round(n).toLocaleString('en-US')
   btn.addEventListener('click', calc);
 })();
 
+/* ---------- محاسبه ریز اموال (دکمهٔ جدا داخل صفحهٔ محاسبه‌گر زکات؛ ماشین‌حساب ۲٫۵٪ بالا دست‌نخورده است) ----------
+ * حد نصاب‌ها را مدیر در پیشخوان می‌نویسد (عارفان جام ← محاسبه‌گر زکات)؛ قیمت طلا/نقره/دلار را خود سایت از نِت اَرز می‌گیرد
+ * و از مسیر GET /zakat-prices می‌دهد (خودکار هر ۵ دقیقه؛ دکمهٔ «بروزرسانی» هم هست). آخرین پاسخ روی گوشی می‌ماند. */
+(function setupZakatDetail() {
+  const root = document.getElementById('tab-zakat-detail');
+  const openBtn = document.getElementById('zakat-detail-open');
+  if (!root) return;
+  const ADD = [
+    ['gold_silver', 'قیمت همه طلا و نقره موجود'],
+    ['commercial', 'املاک تجاری'],
+    ['coins', 'قیمت تمام سکه‌های موجود'],
+    ['cash', 'وجوه نقدی'],
+    ['bank', 'وجوه تمام حساب‌های بانکی'],
+    ['shares', 'سهام'],
+    ['funds', 'موجود تمام صندوق‌های خانگی و محلی، ادارات و نهادها'],
+    ['goods', 'قیمت روز همه‌ی اجناس مغازه'],
+    ['receivable', 'کلیه‌ی طلبکاری‌ها از مردم (حساب دفتری)'],
+    ['hajj', 'وجوه واریزی جهت حج و عمره']
+  ];
+  const SUB = [
+    ['debts', 'تمام بدهی‌ها و چک‌ها'],
+    ['loans', 'باقیمانده وام‌ها'],
+    ['owed', 'بدهی به اشخاص و مغازه‌ها']
+  ];
+  const LS_KEY = 'arefanejam_zakat_prices_v1';
+  const $ = (id) => document.getElementById(id);
+  let data = null;        // آخرین پاسخ سایت
+  let note = '';          // پیام وضعیت (مثلاً اینترنت نیست)
+  let nisabKey = '';      // 'gold' | 'silver'
+  let busy = false, calcDone = false, timer = 0;
+
+  function fieldsHtml(list, pre) {
+    return list.map((f) => '<label class="zd-field"><span class="zd-fl">' + zkAttr(f[1]) + '</span>' +
+      '<span class="zd-in"><input type="text" inputmode="numeric" autocomplete="off" data-zd="' + pre + f[0] + '" placeholder="۰"><em>تومان</em></span></label>').join('');
+  }
+  $('zd-add-list').innerHTML = fieldsHtml(ADD, 'a_');
+  $('zd-sub-list').innerHTML = fieldsHtml(SUB, 's_');
+
+  function loadLocal() {
+    try { const o = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (o && o.prices && o.nisab) return o; } catch (e) {}
+    return null;
+  }
+  function saveLocal(d) { try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch (e) {} }
+
+  function tm(v) { return (v && v > 0) ? zkFmt(v) + ' تومان' : '—'; }
+  function ago(ts) {
+    if (!ts) return '';
+    const s = Math.max(0, Math.round(Date.now() / 1000 - ts));
+    if (s < 60) return 'چند لحظه پیش';
+    if (s < 3600) return toPersianDigits(Math.round(s / 60)) + ' دقیقه پیش';
+    if (s < 86400) return toPersianDigits(Math.round(s / 3600)) + ' ساعت پیش';
+    return toPersianDigits(Math.round(s / 86400)) + ' روز پیش';
+  }
+
+  function render() {
+    const d = data;
+    $('zd-p-gold').textContent = d ? tm(d.prices.gold) : '—';
+    $('zd-p-silver').textContent = d ? tm(d.prices.silver) : '—';
+    $('zd-p-usd').textContent = d ? tm(d.prices.usd) : '—';
+    $('zd-n-gold').textContent = d ? tm(d.nisab.gold) : '—';
+    $('zd-n-silver').textContent = d ? tm(d.nisab.silver) : '—';
+    let meta = '';
+    if (d) {
+      const t = Math.max(d.updated.gold || 0, d.updated.silver || 0, d.updated.usd || 0);
+      if (t) meta = 'آخرین بروزرسانی قیمت‌ها: ' + ago(t);
+      if (d.failed && d.failed.length && !note) meta += (meta ? ' — ' : '') + '⚠️ بروزرسانی همهٔ قیمت‌ها انجام نشد؛ آخرین قیمت ذخیره‌شده نمایش داده می‌شود.';
+    }
+    if (note) meta += (meta ? ' — ' : '') + note;
+    if (!d && !note) meta = 'در حال دریافت قیمت‌ها...';
+    $('zd-meta').textContent = meta;
+    const rb = $('zd-refresh');
+    rb.disabled = busy;
+    rb.textContent = busy ? '⏳ در حال بروزرسانی...' : '🔄 بروزرسانی قیمت‌ها';
+  }
+
+  async function fetchPrices(manual) {
+    if (busy) return;
+    busy = true; render();
+    try {
+      const d = await apiFetch('/zakat-prices' + (manual ? '?refresh=1' : ''), { force: true });
+      if (d && d.prices && d.nisab && d.updated) {
+        data = d; saveLocal(d);
+        note = (manual && d.throttled) ? 'همین چند لحظه پیش بروز شده بود؛ بعد از ۳۰ ثانیه دوباره بزنید.' : '';
+      } else {
+        note = 'دریافت قیمت‌ها انجام نشد؛ آخرین قیمت ذخیره‌شده نمایش داده می‌شود.';
+      }
+    } catch (e) {
+      note = (navigator.onLine === false)
+        ? 'اینترنت وصل نیست؛ آخرین قیمت ذخیره‌شده نمایش داده می‌شود.'
+        : 'دریافت قیمت‌ها انجام نشد؛ آخرین قیمت ذخیره‌شده نمایش داده می‌شود.';
+    }
+    busy = false; render();
+    if (calcDone) calc(true); // اگر نتیجه روی صفحه بود، با اعداد تازه دوباره حساب شود
+  }
+
+  function showMsg(t) { const m = $('zd-msg'); m.textContent = t || ''; m.hidden = !t; }
+  function sum(pre, list) {
+    let t = 0;
+    list.forEach((f) => { const el = root.querySelector('[data-zd="' + pre + f[0] + '"]'); t += zkParseAmount(el ? el.value : ''); });
+    return t;
+  }
+
+  function calc(silent) {
+    if (!nisabKey) { calcDone = false; $('zd-result').hidden = true; showMsg('اول انتخاب کنید که حد نصاب با معیار طلا سنجیده شود یا نقره.'); return; }
+    const nis = (data && data.nisab) ? Number(data.nisab[nisabKey]) || 0 : 0;
+    if (!nis) { calcDone = false; $('zd-result').hidden = true; showMsg('حد نصاب هنوز مشخص نیست. یک‌بار با اینترنت وارد این صفحه شوید.'); return; }
+    showMsg('');
+    const add = sum('a_', ADD), sub = sum('s_', SUB);
+    const net = add - sub;
+    const ok = net >= nis;
+    $('zd-r-add').textContent = zkFmt(add) + ' تومان';
+    $('zd-r-sub').textContent = zkFmt(sub) + ' تومان';
+    $('zd-r-net').textContent = (net < 0 ? '−' : '') + zkFmt(Math.abs(net)) + ' تومان';
+    $('zd-r-nis-l').textContent = 'حد نصاب ' + (nisabKey === 'gold' ? 'طلا' : 'نقره');
+    $('zd-r-nis').textContent = zkFmt(nis) + ' تومان';
+    const v = $('zd-r-verdict');
+    v.className = 'zd-verdict ' + (ok ? 'zd-yes' : 'zd-no');
+    v.textContent = ok
+      ? '✅ به حد نصاب رسیده است (' + zkFmt(net - nis) + ' تومان بیشتر از حد نصاب)'
+      : '❌ به حد نصاب نرسیده است (' + zkFmt(nis - net) + ' تومان تا حد نصاب)';
+    const card = $('zd-result');
+    card.hidden = false;
+    calcDone = true;
+    if (!silent) {
+      card.classList.remove('zk-pop'); void card.offsetWidth; card.classList.add('zk-pop');
+      setTimeout(() => { try { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 80);
+    }
+  }
+
+  root.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el || !el.getAttribute || !el.getAttribute('data-zd')) return;
+    const n = zkParseAmount(el.value);
+    el.value = n ? zkFmt(n) : '';
+    showMsg('');
+    if (calcDone) { calcDone = false; $('zd-result').hidden = true; } // عدد عوض شد؛ نتیجهٔ قبلی کنار می‌رود
+  });
+  $('zd-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('.zd-seg-btn');
+    if (!b) return;
+    nisabKey = b.getAttribute('data-k');
+    root.querySelectorAll('.zd-seg-btn').forEach((x) => x.classList.toggle('on', x === b));
+    showMsg('');
+    if (calcDone) calc(true);
+  });
+  $('zd-calc').addEventListener('click', () => calc(false));
+  $('zd-refresh').addEventListener('click', () => { if (navigator.onLine === false) { note = 'اینترنت وصل نیست.'; render(); return; } fetchPrices(true); });
+  if (openBtn) openBtn.addEventListener('click', () => { try { trackClick('zakat_detail'); } catch (e) {} switchToTab('zakat-detail', { push: true }); });
+
+  // با باز شدن صفحه: اول آخرین قیمت ذخیره‌شدهٔ گوشی، بعد دریافت تازه؛ تا وقتی صفحه باز است هر ۵ دقیقه خودکار
+  window.zdOnOpen = function () {
+    if (!data) data = loadLocal();
+    render();
+    fetchPrices(false);
+    if (!timer) {
+      timer = setInterval(() => {
+        if (currentTab === 'zakat-detail' && !document.hidden && navigator.onLine !== false) fetchPrices(false);
+      }, 300000);
+    }
+  };
+})();
+
+/* ---------- زکات فطره (دکمهٔ تمام‌عرض بالای بخش رمضان ← صفحهٔ فطریه) ----------
+ * عنوان دکمه و بلوک‌های «متن/عکس» از پیشخوان (عارفان جام ← زکات فطره) می‌آید (GET /fitra، آفلاین هم ذخیره می‌شود)؛
+ * زیرش همان کارت‌های خیرین صفحهٔ «خیرین» نمایش داده می‌شود. */
+function renderFitraCharity() {
+  const wrap = document.getElementById('fitra-charity');
+  const list = document.getElementById('fitra-charity-list');
+  if (!wrap || !list) return;
+  const cached = window.__charityData || charityReadCache(CHARITY_CACHE_KEY);
+  const cards = (cached && Array.isArray(cached.cards)) ? cached.cards.filter((x) => x && x.number) : [];
+  if (!cards.length) { wrap.hidden = true; list.innerHTML = ''; return; }
+  list.innerHTML = cards.map((c2, i) => charityCardNumberHtml(c2, i)).join('');
+  bindCharityCopyButtons(list);
+  wrap.hidden = false;
+}
+(function setupFitra() {
+  const openBtn = document.getElementById('fitra-open');
+  const list = document.getElementById('fitra-list');
+  if (!openBtn || !list) return;
+  let last = null;
+  function apply(d) {
+    last = d;
+    const on = !d || d.enabled !== false;
+    openBtn.hidden = !on;
+    const t = (d && d.title) ? d.title : 'زکات فطره';
+    document.getElementById('fitra-open-tx').textContent = t;
+    document.getElementById('fitra-page-title').textContent = '🌾 ' + t;
+    const blocks = (d && d.enabled && Array.isArray(d.blocks)) ? d.blocks : [];
+    const wrap = document.getElementById('fitra-content');
+    list.innerHTML = blocks.map(zkRenderBlock).join('');
+    wrap.hidden = !blocks.length;
+    document.getElementById('fitra-empty').hidden = blocks.length > 0 || !!document.getElementById('fitra-charity-list').innerHTML;
+  }
+  async function load() {
+    try {
+      const d = await apiFetch('/fitra');
+      if (d && typeof d === 'object' && Object.prototype.hasOwnProperty.call(d, 'enabled')) apply(d);
+    } catch (e) { /* آفلاین و بدون نسخهٔ ذخیره‌شده: دکمه با عنوان پیش‌فرض می‌ماند */ }
+  }
+  window.frOnRamadan = load;
+  window.frOnOpen = function () { if (last) apply(last); load(); };
+  openBtn.addEventListener('click', () => { try { trackClick('fitra_open'); } catch (e) {} switchToTab('fitra', { push: true }); });
+  list.addEventListener('click', (e) => {
+    const img = e.target.closest('[data-zk-zoom]');
+    if (img) openRmzZoom(img.getAttribute('data-zk-zoom'), img.getAttribute('data-zk-name') || '');
+  });
+})();
+
 /* ---- محتوای تکمیلی زیر ماشین‌حساب (از پیشخوان: عارفان جام ← محاسبه‌گر زکات) ----
  * بلوک‌ها: text | image | video | audio | link. برای نوع تازه، یک case به zkRenderBlock اضافه کنید
  * و همان نوع را در includes/class-zakat.php (ثابت TYPES و فرم) هم اضافه کنید. */
@@ -10317,7 +10529,7 @@ function loadCharitySettings() {
   if (cachedCharity && !window.__charityData) window.__charityData = cachedCharity;
   applyFoodItemsVisibility(charityReadCache(FOOD_ITEMS_CACHE_KEY));
   if (currentTab === 'charity') renderCharityPage();
-  if (currentTab === 'zakat-calc') renderZakatCharityCards();
+  if (currentTab === 'zakat-calc') renderZakatCharityCards(); if (currentTab === 'zakat-detail') renderZdCharity(); if (currentTab === 'fitra') renderFitraCharity();
   // ۲) تازه‌سازی از سایت (اگر اینترنت باشد)
   if (charityRefreshing) return charityRefreshing;
   charityRefreshing = (async () => {
@@ -10334,7 +10546,7 @@ function loadCharitySettings() {
     } catch (e) { /* آفلاین: همان نسخهٔ ذخیره‌شده می‌ماند */ }
     // فقط اگر محتوا واقعاً تغییر کرده، صفحه دوباره ساخته شود (تا پخش ویدیو یا اسکرول کاربر به‌هم نخورد)
     if (currentTab === 'charity' && window.__charityRenderedSig !== JSON.stringify(window.__charityData || null)) renderCharityPage();
-    if (currentTab === 'zakat-calc') renderZakatCharityCards();
+    if (currentTab === 'zakat-calc') renderZakatCharityCards(); if (currentTab === 'zakat-detail') renderZdCharity(); if (currentTab === 'fitra') renderFitraCharity();
   })().then(() => { charityRefreshing = null; }, () => { charityRefreshing = null; });
   return charityRefreshing;
 }
@@ -10356,6 +10568,18 @@ function bindCharityCopyButtons(root) {
 function renderZakatCharityCards() {
   const wrap = document.getElementById('zakat-charity');
   const list = document.getElementById('zakat-charity-list');
+  if (!wrap || !list) return;
+  const cached = window.__charityData || charityReadCache(CHARITY_CACHE_KEY);
+  const cards = (cached && Array.isArray(cached.cards)) ? cached.cards.filter((x) => x && x.number) : [];
+  if (!cards.length) { wrap.hidden = true; list.innerHTML = ''; return; }
+  list.innerHTML = cards.map((c2, i) => charityCardNumberHtml(c2, i)).join('');
+  bindCharityCopyButtons(list);
+  wrap.hidden = false;
+}
+// کارت‌های خیرین پایین صفحهٔ «محاسبه ریز زکات» (از همان دادهٔ صفحهٔ خیرین؛ آفلاین هم از نسخهٔ ذخیره‌شده)
+function renderZdCharity() {
+  const wrap = document.getElementById('zd-charity');
+  const list = document.getElementById('zd-charity-list');
   if (!wrap || !list) return;
   const cached = window.__charityData || charityReadCache(CHARITY_CACHE_KEY);
   const cards = (cached && Array.isArray(cached.cards)) ? cached.cards.filter((x) => x && x.number) : [];

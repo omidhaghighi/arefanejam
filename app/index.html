@@ -20,8 +20,8 @@ html,body{margin:0;padding:0;background:#FDFDFD}
 html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
 </style>
 <link rel="preload" as="image" href="intro/intro-logo.png">
-<link rel="stylesheet" href="css/style.css?v=180" media="print" onload="this.media='all';window.__cssOk=1" onerror="window.__cssOk=1">
-<noscript><link rel="stylesheet" href="css/style.css?v=180"></noscript>
+<link rel="stylesheet" href="css/style.css?v=183" media="print" onload="this.media='all';window.__cssOk=1" onerror="window.__cssOk=1">
+<noscript><link rel="stylesheet" href="css/style.css?v=183"></noscript>
 <script>try{var __mc=parseInt(localStorage.getItem('arefanejam_more_cols'),10);if(__mc>=2&&__mc<=5)document.documentElement.setAttribute('data-more-cols',String(__mc));}catch(e){}</script>
 </head>
 <body>
@@ -1252,6 +1252,12 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
 
     <!-- شمارش تا رمضان -->
     <section id="tab-ramadan-countdown" class="tab-panel">
+      <button type="button" id="fitra-open" class="fr-open">
+        <i class="fr-shine"></i>
+        <span class="fr-open-ic">🌾</span>
+        <span class="fr-open-tx" id="fitra-open-tx">زکات فطره</span>
+        <span class="fr-open-ar">‹</span>
+      </button>
       <div class="section-block center-block">
         <h3>شمارش معکوس تا رمضان</h3>
         <p id="ramadan-dua-text" class="muted-text hidden">اللهم بلغنا رمضان</p>
@@ -1261,6 +1267,19 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
       <div id="ramadan-content-block"></div>
       <div id="ramadan-gallery-block" style="display:none"></div>
       <div id="ramadan-special-block"></div>
+    </section>
+
+    <!-- زکات فطره (از بخش رمضان) -->
+    <section id="tab-fitra" class="tab-panel">
+      <div class="fr-head"><h3 id="fitra-page-title">🌾 زکات فطره</h3></div>
+      <div class="zk-extra" id="fitra-content" hidden>
+        <div id="fitra-list"></div>
+      </div>
+      <div class="zk-charity" id="fitra-charity" hidden>
+        <h4 class="zk-extra-title">شماره کارت‌های خیرین</h4>
+        <div class="charity-card" id="fitra-charity-list"></div>
+      </div>
+      <p class="fr-empty" id="fitra-empty" hidden>فعلاً توضیحی ثبت نشده است. یک‌بار با اینترنت وارد این صفحه شوید.</p>
     </section>
 
     <!-- مبدل تاریخ -->
@@ -1303,6 +1322,11 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
       </div>
 
       <div class="zk-wrap">
+        <button type="button" id="zakat-detail-open" class="zd-open">
+          <span class="zd-open-ic">🧮</span>
+          <span class="zd-open-tx"><b>محاسبه ریز زکات</b><small>طلا، سکه، نقدینگی، سهام، طلبکاری و بدهی‌ها را جدا وارد کنید</small></span>
+          <span class="zd-open-ar">‹</span>
+        </button>
         <div class="zk-card zk-input-card">
           <label class="zk-label" for="zakat-amount-input">ارزش کل دارایی زکوی</label>
           <div class="zk-input-row">
@@ -1345,6 +1369,64 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
       <div class="zk-extra" id="zakat-extra" hidden>
         <h4 class="zk-extra-title" id="zakat-extra-title"></h4>
         <div id="zakat-extra-list"></div>
+      </div>
+    </section>
+
+    <!-- محاسبه ریز زکات (زیرمجموعهٔ محاسبه‌گر زکات) -->
+    <section id="tab-zakat-detail" class="tab-panel">
+      <div class="zd-wrap">
+        <div class="zd-head">
+          <h3>🧮 محاسبه ریز زکات</h3>
+          <p>اموال و بدهی‌های خود را جدا جدا (به تومان) وارد کنید تا مبلغ نهایی و رسیدن یا نرسیدن به حد نصاب را ببینید.</p>
+        </div>
+
+        <div class="zd-card">
+          <div class="zd-title">💹 قیمت‌های لحظه‌ای</div>
+          <div class="zd-row"><span>🟡 قیمت طلا:</span><b id="zd-p-gold">—</b></div>
+          <div class="zd-row"><span>⚪ قیمت نقره:</span><b id="zd-p-silver">—</b></div>
+          <div class="zd-row"><span>💵 قیمت دلار:</span><b id="zd-p-usd">—</b></div>
+          <div class="zd-row"><span>📏 حد نصاب طلا:</span><b id="zd-n-gold">—</b></div>
+          <div class="zd-row"><span>📏 حد نصاب نقره:</span><b id="zd-n-silver">—</b></div>
+          <p class="zd-meta" id="zd-meta"></p>
+          <button type="button" id="zd-refresh" class="zd-btn zd-btn-alt">🔄 بروزرسانی قیمت‌ها</button>
+          <p class="zd-src">قیمت طلا: هر گرم طلای ۱۸ عیار؛ قیمت نقره: هر گرم نقرهٔ خالص. این‌ها ارزش محاسبه‌ای بر پایهٔ نرخ جهانی است و قیمت بازار تهران نیست. منبع: نِت اَرز (netarz.ir)</p>
+        </div>
+
+        <div class="zd-card">
+          <div class="zd-title">۱) حد نصاب با کدام معیار سنجیده شود؟</div>
+          <div class="zd-seg" id="zd-seg">
+            <button type="button" class="zd-seg-btn" data-k="gold">🟡 حد نصاب طلا</button>
+            <button type="button" class="zd-seg-btn" data-k="silver">⚪ حد نصاب نقره</button>
+          </div>
+        </div>
+
+        <div class="zd-card">
+          <div class="zd-title">۲) موارد جمع‌شونده</div>
+          <div id="zd-add-list"></div>
+        </div>
+
+        <div class="zd-card">
+          <div class="zd-title">۳) موارد کم‌شونده</div>
+          <div id="zd-sub-list"></div>
+        </div>
+
+        <p id="zd-msg" class="zd-msg" hidden></p>
+        <button type="button" id="zd-calc" class="zd-btn">محاسبه</button>
+
+        <div class="zd-card zd-result" id="zd-result" hidden>
+          <div class="zd-row"><span>مجموع اموال</span><b id="zd-r-add">—</b></div>
+          <div class="zd-row"><span>مجموع بدهی‌ها</span><b id="zd-r-sub">—</b></div>
+          <div class="zd-final"><small>مبلغ نهایی</small><b id="zd-r-net">—</b></div>
+          <div class="zd-row"><span id="zd-r-nis-l">حد نصاب</span><b id="zd-r-nis">—</b></div>
+          <div class="zd-verdict" id="zd-r-verdict"></div>
+        </div>
+
+        <div class="zk-charity zd-charity" id="zd-charity" hidden>
+          <h4 class="zk-extra-title">شماره کارت‌های خیرین</h4>
+          <div class="charity-card" id="zd-charity-list"></div>
+        </div>
+
+        <p class="zd-note">این محاسبه صرفاً یک برآورد است؛ برای احکام دقیق وجوب زکات با یک عالم دینی مشورت کنید.</p>
       </div>
     </section>
 
@@ -2364,7 +2446,7 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
    تا وقتی کلیپ تمام شد اپ آماده باشد. اگر صفحهٔ شروعی نباشد، بی‌درنگ بارگذاری می‌شوند.
    window.__arefScriptsDone: هر دو اسکریپت تمام شده‌اند (موفق یا خطا) — صفحهٔ شروع برای اپ خراب‌شده بی‌نهایت منتظر نمی‌ماند. */
 (function () {
-  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=275'], i = 0;
+  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=278'], i = 0;
   function next() {
     if (i >= list.length) { window.__arefScriptsDone = true; return; }
     var el = document.createElement('script'); el.src = list[i++];

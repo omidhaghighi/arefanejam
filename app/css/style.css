@@ -6054,3 +6054,145 @@ body.dark-mode .qs-ar .qf-r, body.dark-mode .ayah-arabic .qf-r { color: #ff6b6b;
 .fk-ar-st > b { min-width: 120px; }
 .fk-ar-st small { opacity: .8; font-size: 11px; }
 @media print { .fk-ar-cls { break-inside: avoid; } .fk-ar-cls:not([open]) > .fk-ar-st { display: flex; } }
+
+
+/* ================= محاسبه ریز اموال (زیرمجموعهٔ محاسبه‌گر زکات) ================= */
+#tab-zakat-calc .zd-open {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 14px; padding: 14px 14px;
+  cursor: pointer; text-align: right; font-family: var(--font-ui); color: var(--emerald);
+  background: var(--card-bg); border: 2px solid var(--gold); border-radius: 20px; box-shadow: var(--raised-md);
+  transition: transform .12s;
+}
+#tab-zakat-calc .zd-open:active { transform: scale(.98); }
+#tab-zakat-calc .zd-open-ic { font-size: 30px; flex: 0 0 auto; }
+#tab-zakat-calc .zd-open-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#tab-zakat-calc .zd-open-tx b { font-size: 16px; font-weight: 800; }
+#tab-zakat-calc .zd-open-tx small { font-size: 12px; line-height: 1.7; opacity: .75; }
+#tab-zakat-calc .zd-open-ar { font-size: 26px; flex: 0 0 auto; opacity: .6; }
+
+#tab-zakat-detail .zd-wrap { padding: 14px 16px 24px; }
+#tab-zakat-detail .zd-head { margin: 0 2px 14px; }
+#tab-zakat-detail .zd-head h3 { margin: 0 0 6px; font-family: var(--font-display, inherit); font-weight: 400; font-size: 24px; color: var(--emerald); }
+#tab-zakat-detail .zd-head h3::before { display: none; }
+#tab-zakat-detail .zd-head p { margin: 0; font-size: 13px; line-height: 1.9; opacity: .8; }
+#tab-zakat-detail .zd-card {
+  background: var(--card-bg); border: 1px solid var(--line); border-radius: 20px;
+  padding: 16px; margin-bottom: 14px; box-shadow: var(--raised-md);
+}
+#tab-zakat-detail .zd-title { margin: 0 0 10px; font-size: 14px; font-weight: 800; color: var(--emerald); }
+#tab-zakat-detail .zd-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px;
+}
+#tab-zakat-detail .zd-row:last-of-type { border-bottom: 0; }
+#tab-zakat-detail .zd-row b { font-weight: 800; direction: rtl; text-align: left; }
+#tab-zakat-detail .zd-meta { margin: 8px 2px 0; font-size: 12px; line-height: 1.9; opacity: .75; }
+#tab-zakat-detail .zd-src { margin: 10px 2px 0; font-size: 11.5px; line-height: 1.9; color: #7C7568; }
+#tab-zakat-detail .zd-btn {
+  width: 100%; margin-top: 12px; border: 0; cursor: pointer; font-family: var(--font-ui);
+  font-size: 15px; font-weight: 800; color: #fff; padding: 14px 16px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--turq, #2BA398), var(--emerald-light, #155466));
+  box-shadow: 0 5px 0 rgba(11,52,64,.45), 0 12px 22px -8px rgba(11,52,64,.45);
+  transition: transform .1s, box-shadow .1s;
+}
+#tab-zakat-detail .zd-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(11,52,64,.45); }
+#tab-zakat-detail .zd-btn[disabled] { opacity: .6; }
+#tab-zakat-detail .zd-btn-alt { font-size: 13.5px; padding: 11px 14px; color: var(--emerald); background: var(--turq-soft, var(--paper-alt)); box-shadow: none; border: 1px solid var(--line); }
+#tab-zakat-detail .zd-seg { display: flex; gap: 10px; }
+#tab-zakat-detail .zd-seg-btn {
+  flex: 1; cursor: pointer; font-family: var(--font-ui); font-size: 14px; font-weight: 800; color: var(--emerald);
+  padding: 13px 8px; border-radius: 14px; background: var(--paper-alt); border: 2px solid transparent; box-shadow: var(--well);
+  transition: border-color .15s, background .15s;
+}
+#tab-zakat-detail .zd-seg-btn.on { border-color: var(--gold); background: var(--card-bg); }
+#tab-zakat-detail .zd-field { display: block; margin: 0 0 12px; }
+#tab-zakat-detail .zd-fl { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 700; line-height: 1.7; color: var(--emerald); }
+#tab-zakat-detail .zd-in {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 14px;
+  background: var(--paper-alt); border: 2px solid transparent; box-shadow: var(--well);
+}
+#tab-zakat-detail .zd-in:focus-within { border-color: var(--gold); background: var(--card-bg); }
+#tab-zakat-detail .zd-in input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit;
+  font-family: var(--font-ui); font-size: 16px; font-weight: 700; padding: 8px 0; direction: ltr; text-align: right;
+}
+#tab-zakat-detail .zd-in em { font-style: normal; font-size: 12px; font-weight: 700; opacity: .7; flex: 0 0 auto; }
+#tab-zakat-detail .zd-msg { margin: 4px 2px 0; font-size: 12.5px; font-weight: 700; color: var(--danger); }
+#tab-zakat-detail .zd-result { margin-top: 16px; }
+#tab-zakat-detail .zd-final { text-align: center; margin: 10px 0; padding: 14px 8px; border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, var(--night-1, #0A2B36), var(--night-2, #0E4250)); }
+#tab-zakat-detail .zd-final small { display: block; font-size: 12px; opacity: .8; margin-bottom: 4px; }
+#tab-zakat-detail .zd-final b { font-family: var(--font-display, inherit); font-weight: 400; font-size: 28px; color: #FFF3C4; word-break: break-all; }
+#tab-zakat-detail .zd-verdict { margin-top: 12px; padding: 12px 14px; border-radius: 14px; font-size: 14px; font-weight: 800; line-height: 1.8; text-align: center; }
+#tab-zakat-detail .zd-verdict.zd-yes { background: rgba(30,142,90,.14); color: #1E8E5A; border: 1px solid rgba(30,142,90,.45); }
+#tab-zakat-detail .zd-verdict.zd-no { background: rgba(192,57,43,.12); color: #C0392B; border: 1px solid rgba(192,57,43,.4); }
+#tab-zakat-detail .zd-note { margin: 12px 2px 0; font-size: 12px; line-height: 1.9; color: #7C7568; }
+
+
+/* ================= زکات فطره (دکمهٔ بخش رمضان + صفحهٔ فطریه) ================= */
+#tab-ramadan-countdown .fr-open {
+  position: relative; display: flex; align-items: center; gap: 12px; overflow: hidden;
+  width: calc(100% - 32px); margin: 12px 16px 6px; padding: 16px 16px; border: 0; cursor: pointer;
+  font-family: var(--font-ui); font-size: 17px; font-weight: 800; color: #3B2800; border-radius: 20px;
+  background: linear-gradient(135deg, #D9AE4F, #F2D68A 48%, #C79A3B);
+  box-shadow: 0 5px 0 rgba(120,84,20,.5), 0 14px 24px -10px rgba(120,84,20,.6);
+  animation: frPulse 2.4s ease-in-out infinite;
+}
+#tab-ramadan-countdown .fr-open[hidden] { display: none; }
+#tab-ramadan-countdown .fr-open:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(120,84,20,.5); animation: none; }
+#tab-ramadan-countdown .fr-open-ic { font-size: 28px; flex: 0 0 auto; display: inline-block; animation: frSway 2.4s ease-in-out infinite; }
+#tab-ramadan-countdown .fr-open-tx { flex: 1; min-width: 0; text-align: right; }
+#tab-ramadan-countdown .fr-open-ar { font-size: 28px; flex: 0 0 auto; opacity: .7; }
+#tab-ramadan-countdown .fr-shine {
+  position: absolute; top: 0; bottom: 0; left: -90px; width: 60px; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent);
+  transform: skewX(-20deg); animation: frShine 3.2s ease-in-out infinite;
+}
+@keyframes frPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@keyframes frSway { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes frShine { 0% { left: -90px; } 60%, 100% { left: 115%; } }
+@media (prefers-reduced-motion: reduce) {
+  #tab-ramadan-countdown .fr-open, #tab-ramadan-countdown .fr-open-ic, #tab-ramadan-countdown .fr-shine { animation: none; }
+}
+#tab-fitra .fr-head { padding: 14px 16px 0; }
+#tab-fitra .fr-head h3 { margin: 0; font-family: var(--font-display, inherit); font-weight: 400; font-size: 24px; color: var(--emerald); }
+#tab-fitra .fr-head h3::before { display: none; }
+#tab-fitra .fr-empty { margin: 14px 16px; font-size: 13px; line-height: 1.9; opacity: .75; }
+#tab-fitra .zk-extra[hidden] { display: none; }
+#tab-fitra .zk-extra { margin: 6px 16px 22px; padding-top: 14px; border-top: 1px dashed var(--line); }
+#tab-fitra .zk-extra-title { margin: 0 0 12px; font-family: var(--font-display, inherit); font-weight: 400; font-size: 20px; color: var(--emerald); position: relative; padding-right: 14px; }
+#tab-fitra .zk-extra-title::before { content: ""; position: absolute; right: 0; top: 4px; bottom: 4px; width: 4px; border-radius: 2px; background: var(--gold); }
+#tab-fitra .zk-blk { display: block; width: 100%; margin: 0 0 12px; background: var(--card-bg); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--raised-sm); overflow: hidden; text-align: right; font-family: var(--font-ui); color: var(--ink); }
+#tab-fitra .zk-blk-title { margin: 0 0 6px; font-size: 14.5px; font-weight: 800; color: var(--emerald); }
+#tab-fitra .zk-blk-text { padding: 14px 16px; }
+#tab-fitra .zk-blk-text p { margin: 0; font-size: 14px; line-height: 2.05; white-space: pre-line; }
+#tab-fitra .zk-blk-image { margin-left: 0; margin-right: 0; }
+#tab-fitra .zk-blk-image img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+#tab-fitra .zk-blk-image figcaption { padding: 10px 14px; font-size: 12.5px; color: #7C7568; line-height: 1.8; }
+#tab-fitra .zk-blk-video { padding: 12px; }
+#tab-fitra .zk-blk-video video { display: block; width: 100%; border-radius: 12px; background: #000; }
+#tab-fitra .zk-blk-audio { padding: 12px 14px; }
+#tab-fitra .zk-blk-audio-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+#tab-fitra .zk-blk-audio audio { display: block; width: 100%; }
+#tab-fitra .zk-blk-ic { flex: 0 0 auto; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, var(--turq, #2BA398), var(--emerald-light, #155466)); box-shadow: var(--raised-sm); }
+#tab-fitra .zk-blk-audio-head .zk-blk-ic { width: 34px; height: 34px; font-size: 15px; }
+#tab-fitra .zk-blk-vidlink .zk-blk-ic { background: linear-gradient(135deg, #F0245E, #C2104A); padding-right: 3px; }
+#tab-fitra .zk-blk-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; transition: transform .12s; }
+#tab-fitra .zk-blk-link:active { transform: scale(.98); }
+#tab-fitra .zk-blk-lt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#tab-fitra .zk-blk-lt b { font-size: 14px; font-weight: 800; line-height: 1.7; }
+#tab-fitra .zk-blk-lt small { font-size: 11px; color: #7C7568; direction: ltr; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-fitra .zk-blk-go { flex: 0 0 auto; font-size: 24px; color: var(--gold); }
+#tab-fitra .zk-note,
+body.dark-mode #tab-fitra .zk-blk-lt small,
+body.dark-mode #tab-fitra .zk-blk-image figcaption { color: #9FB1AC; }
+#tab-fitra .zk-charity[hidden] { display: none; }
+#tab-fitra .zk-charity { margin: 6px 16px 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+#tab-fitra .zk-charity .zk-extra-title { margin: 0 0 12px; font-family: var(--font-display, inherit); font-weight: 400; font-size: 20px; color: var(--emerald); position: relative; padding-right: 14px; }
+#tab-fitra .zk-charity .zk-extra-title::before { content: ""; position: absolute; right: 0; top: 4px; bottom: 4px; width: 4px; border-radius: 2px; background: var(--gold); }
+
+/* کارت‌های خیرین داخل «محاسبه ریز زکات» */
+#tab-zakat-detail .zk-charity[hidden] { display: none; }
+#tab-zakat-detail .zk-charity { margin: 14px 0; padding-top: 14px; border-top: 1px dashed var(--line); }
+#tab-zakat-detail .zk-charity .zk-extra-title { margin: 0 0 12px; font-family: var(--font-display, inherit); font-weight: 400; font-size: 20px; color: var(--emerald); position: relative; padding-right: 14px; }
+#tab-zakat-detail .zk-charity .zk-extra-title::before { content: ""; position: absolute; right: 0; top: 4px; bottom: 4px; width: 4px; border-radius: 2px; background: var(--gold); }
