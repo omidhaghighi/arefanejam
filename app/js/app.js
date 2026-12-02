@@ -9596,6 +9596,7 @@ const MENU_GROUPS = {
     { icon: '🤲', label: 'دعاها', goto: 'duas' },
   ]},
   ibadah: { title: 'عبادت', items: [
+    { icon: '🧮', label: 'محاسبه ریز زکات', goto: 'zakat-detail' },
     { icon: '💰', label: 'محاسبه‌گر زکات', goto: 'zakat-calc' },
   ]},
   personal: { title: 'شخصی و اطلاعات', items: [

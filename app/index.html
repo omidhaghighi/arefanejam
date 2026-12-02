@@ -1322,11 +1322,6 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
       </div>
 
       <div class="zk-wrap">
-        <button type="button" id="zakat-detail-open" class="zd-open">
-          <span class="zd-open-ic">🧮</span>
-          <span class="zd-open-tx"><b>محاسبه ریز زکات</b><small>طلا، سکه، نقدینگی، سهام، طلبکاری و بدهی‌ها را جدا وارد کنید</small></span>
-          <span class="zd-open-ar">‹</span>
-        </button>
         <div class="zk-card zk-input-card">
           <label class="zk-label" for="zakat-amount-input">ارزش کل دارایی زکوی</label>
           <div class="zk-input-row">
@@ -2446,7 +2441,7 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
    تا وقتی کلیپ تمام شد اپ آماده باشد. اگر صفحهٔ شروعی نباشد، بی‌درنگ بارگذاری می‌شوند.
    window.__arefScriptsDone: هر دو اسکریپت تمام شده‌اند (موفق یا خطا) — صفحهٔ شروع برای اپ خراب‌شده بی‌نهایت منتظر نمی‌ماند. */
 (function () {
-  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=278'], i = 0;
+  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=279'], i = 0;
   function next() {
     if (i >= list.length) { window.__arefScriptsDone = true; return; }
     var el = document.createElement('script'); el.src = list[i++];
