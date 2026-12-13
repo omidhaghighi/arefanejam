@@ -20,8 +20,8 @@ html,body{margin:0;padding:0;background:#FDFDFD}
 html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
 </style>
 <link rel="preload" as="image" href="intro/intro-logo.png">
-<link rel="stylesheet" href="css/style.css?v=183" media="print" onload="this.media='all';window.__cssOk=1" onerror="window.__cssOk=1">
-<noscript><link rel="stylesheet" href="css/style.css?v=183"></noscript>
+<link rel="stylesheet" href="css/style.css?v=189" media="print" onload="this.media='all';window.__cssOk=1" onerror="window.__cssOk=1">
+<noscript><link rel="stylesheet" href="css/style.css?v=189"></noscript>
 <script>try{var __mc=parseInt(localStorage.getItem('arefanejam_more_cols'),10);if(__mc>=2&&__mc<=5)document.documentElement.setAttribute('data-more-cols',String(__mc));}catch(e){}</script>
 </head>
 <body>
@@ -1276,7 +1276,7 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
         <div id="fitra-list"></div>
       </div>
       <div class="zk-charity" id="fitra-charity" hidden>
-        <h4 class="zk-extra-title">شماره کارت‌های خیرین</h4>
+        <h4 class="zk-extra-title">شماره کارت‌های دارالحفظ خواجه عزیزالله جهت واریز وجوهات شرعی</h4>
         <div class="charity-card" id="fitra-charity-list"></div>
       </div>
       <p class="fr-empty" id="fitra-empty" hidden>فعلاً توضیحی ثبت نشده است. یک‌بار با اینترنت وارد این صفحه شوید.</p>
@@ -1357,7 +1357,7 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
       </div>
 
       <div class="zk-charity" id="zakat-charity" hidden>
-        <h4 class="zk-extra-title">شماره کارت‌های خیرین</h4>
+        <h4 class="zk-extra-title">شماره کارت‌های دارالحفظ خواجه عزیزالله جهت واریز وجوهات شرعی</h4>
         <div class="charity-card" id="zakat-charity-list"></div>
       </div>
 
@@ -1414,14 +1414,22 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
           <div class="zd-final"><small>مبلغ نهایی</small><b id="zd-r-net">—</b></div>
           <div class="zd-row"><span id="zd-r-nis-l">حد نصاب</span><b id="zd-r-nis">—</b></div>
           <div class="zd-verdict" id="zd-r-verdict"></div>
+          <div class="zd-final zd-zakat" id="zd-r-zakat-box" hidden><small>زکات واجب (۲٫۵٪ مبلغ نهایی)</small><b id="zd-r-zakat">—</b></div>
         </div>
 
         <div class="zk-charity zd-charity" id="zd-charity" hidden>
-          <h4 class="zk-extra-title">شماره کارت‌های خیرین</h4>
+          <h4 class="zk-extra-title">شماره کارت‌های دارالحفظ خواجه عزیزالله جهت واریز وجوهات شرعی</h4>
           <div class="charity-card" id="zd-charity-list"></div>
         </div>
 
         <p class="zd-note">این محاسبه صرفاً یک برآورد است؛ برای احکام دقیق وجوب زکات با یک عالم دینی مشورت کنید.</p>
+
+        <div class="zd-card zd-mufti">
+          <div class="zd-title">☎️ تماس با دارالافتا</div>
+          <p class="zd-mufti-note">برای پرسش دربارهٔ زکات، روی نام بزنید تا تماس برقرار شود.</p>
+          <a class="zd-mufti-link" href="tel:09152539524"><span>مفتی نورالدین استواره</span><small dir="ltr">0915 253 9524</small></a>
+          <a class="zd-mufti-link" href="tel:09216005758"><span>مفتی غلام غوث عرب</span><small dir="ltr">0921 600 5758</small></a>
+        </div>
       </div>
     </section>
 
@@ -2441,7 +2449,7 @@ html.intro-on body>*:not(#intro-splash){visibility:hidden!important}
    تا وقتی کلیپ تمام شد اپ آماده باشد. اگر صفحهٔ شروعی نباشد، بی‌درنگ بارگذاری می‌شوند.
    window.__arefScriptsDone: هر دو اسکریپت تمام شده‌اند (موفق یا خطا) — صفحهٔ شروع برای اپ خراب‌شده بی‌نهایت منتظر نمی‌ماند. */
 (function () {
-  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=279'], i = 0;
+  var list = ['js/native-bridge.js?v=49', 'js/app.js?v=288'], i = 0;
   function next() {
     if (i >= list.length) { window.__arefScriptsDone = true; return; }
     var el = document.createElement('script'); el.src = list[i++];
