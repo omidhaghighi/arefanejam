@@ -6321,3 +6321,68 @@ body.dark-mode .fkc-ch { color: var(--gold-light); }
 /* ریز زکات: کادر «زکات واجب» (۲٫۵٪ مبلغ نهایی) */
 #tab-zakat-detail .zd-final.zd-zakat { background: linear-gradient(135deg, #166A4D, #1E8A63); }
 #tab-zakat-detail .zd-final.zd-zakat[hidden] { display: none; }
+
+/* ---------- سرگرمی ← می‌خواهم حافظ بشم ---------- */
+.tile-fun-hifz { --tile-c: #2E9E8A; --tile-cd: #1B6B5C; }
+#tab-hifz-plan .hp-wrap { padding-bottom: 90px; }
+.hp-card { margin-bottom: 10px; text-align: right; }
+.hp-lab { margin: 10px 0 4px; font-weight: 800; font-size: 14px; color: var(--ink); }
+.hp-loc { margin: 0 0 6px; font-size: 14px; color: var(--gold); font-weight: 700; }
+.hp-inp { width: 100%; box-sizing: border-box; margin: 4px 0 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-bg); color: var(--ink); font: 600 15px var(--font-ui); box-shadow: var(--well); }
+.hp-seg { display: flex; gap: 8px; }
+.hp-seg-b { flex: 1; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-bg); color: var(--ink); font: 700 14px var(--font-ui); cursor: pointer; }
+.hp-seg-b.on { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 20%, var(--card-bg)); }
+.hp-gap { margin-top: 8px; }
+.hp-gap0 { margin-top: 0; }
+.hp-foot { margin: 10px 0 0; text-align: center; }
+.hp-verse { font-family: var(--font-quran); font-size: 23px; line-height: 2.2; color: var(--ink); text-align: justify; background: var(--paper-alt); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--well); padding: 8px 12px; max-height: 360px; overflow-y: auto; }
+.hp-end { color: var(--gold); font-size: 18px; }
+.hp-msg { margin: 10px 0 0; font-size: 14px; line-height: 1.8; color: var(--ink); }
+.hp-msg.ok { color: #2e9e5b; font-weight: 700; }
+.hp-msg.bad { color: var(--danger); }
+.hp-stats { display: flex; gap: 8px; margin: 10px 0; }
+.hp-stats > div { flex: 1; background: var(--paper-alt); border-radius: 12px; box-shadow: var(--well); padding: 8px 4px; text-align: center; }
+.hp-stats span { display: block; font-size: 18px; font-weight: 800; color: var(--gold); }
+.hp-stats small { font-size: 12px; color: var(--muted, #888); }
+.hp-sw-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.hp-sw-row small { display: block; color: var(--muted, #888); font-size: 12px; }
+.hp-sw { position: relative; width: 56px; height: 30px; border: 0; border-radius: 999px; background: #9aa0a6; cursor: pointer; flex: none; direction: ltr; transition: background .2s; }
+.hp-sw i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .2s; }
+.hp-sw.on { background: #2e9e5b; }
+.hp-sw.on i { left: 29px; }
+.hp-ex-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.hp-ex small { display: block; margin-bottom: 8px; color: var(--muted, #888); }
+.hp-badge { font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--paper-alt); color: var(--muted, #888); white-space: nowrap; }
+.hp-badge.ok { background: color-mix(in srgb, #2e9e5b 22%, var(--card-bg)); color: #2e9e5b; }
+.hp-wr { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-alt); }
+.hp-wr small { color: var(--muted, #888); }
+.hp-wr-q { font-family: var(--font-quran); font-size: 18px; line-height: 2; color: var(--ink); }
+.hp-wr-a { font-family: var(--font-quran); font-size: 18px; line-height: 2; color: #2e9e5b; font-weight: 700; }
+
+/* ---------- مصحف ← دکمهٔ دایره‌ای دانلود جلوی هر سوره ---------- */
+.qf-dlb { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #cfd8d0; display: flex; align-items: center; justify-content: center; }
+.qf-dlb svg { width: 40px; height: 40px; display: block; }
+.qf-dlb .tr { fill: none; stroke: #3a3a3a; stroke-width: 3; }
+.qf-dlb .pg { fill: none; stroke: #2e9b3e; stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .35s linear; }
+.qf-dlb .ar, .qf-dlb .ck { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.qf-dlb .ck { display: none; }
+.qf-dlb .pc { position: absolute; display: none; font-size: 11px; font-weight: 800; color: #cfeed6; line-height: 1; }
+.qf-dlb.is-busy .ar, .qf-dlb.is-done .ar { display: none; }
+.qf-dlb.is-busy .pc { display: block; }
+.qf-dlb.is-busy .pg { animation: qfDlPulse 1.4s ease-in-out infinite; }
+.qf-dlb.is-queued .tr { stroke-dasharray: 4 4; stroke: #6a6a6a; }
+.qf-dlb.is-done .ck { display: block; stroke: #fff; }
+.qf-dlb.is-done .tr { fill: #2e9b3e; stroke: #2e9b3e; }
+.qf-dlb.is-part { color: #e6c96a; }
+@keyframes qfDlPulse { 50% { opacity: .65; } }
+
+/* ---------- منوی یکپارچهٔ بخش دانش‌آموزان (۳ ستونه) ---------- */
+.fk-grid.fk-g3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fk-g3 .fk-tile.fk-t3 { position: relative; padding: 10px 3px 8px; gap: 4px; border-radius: 14px; min-width: 0; }
+.fk-g3 .fk-t3 .fk-ic { width: 42px; height: 42px; font-size: 22px; border-radius: 12px; }
+.fk-g3 .fk-t3 b { font-size: 12.5px; line-height: 1.5; }
+.fk-g3 .fk-t3 small { font-size: 10.5px; line-height: 1.4; }
+.fk-g3 .fk-t3 .sv-badge { position: absolute; top: 5px; left: 5px; min-width: 18px; height: 18px; font-size: 10px; }
+.fk-t3.fk-off { opacity: .5; filter: grayscale(.8); }
+.fkc-tile.fkc-act { cursor: pointer; }
+.fkc-tile.fkc-act:active { transform: scale(.97); }
