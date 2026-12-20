@@ -2,6 +2,7 @@ package com.arefanejam.quran;
 
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 
@@ -120,6 +121,19 @@ public class ArefHubPlugin extends Plugin {
             WidgetHub.refreshAll(getContext());
             call.resolve();
         } catch (Throwable t) { call.reject("widget sync failed"); }
+    }
+
+    /** حالت صدای گوشی: ۱ = در حال زنگ‌خوردن، ۲ یا ۳ = در تماس، ۰ = عادی. بدون هیچ مجوزی (برای توقف آزمون هنگام تماس). */
+    @PluginMethod
+    public void callState(PluginCall call) {
+        JSObject r = new JSObject();
+        int m = 0;
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) m = am.getMode();
+        } catch (Throwable ignore) { }
+        r.put("mode", m);
+        call.resolve(r);
     }
 
     @PluginMethod

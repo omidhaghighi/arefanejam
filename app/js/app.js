@@ -17158,7 +17158,7 @@ bnrLoad();
         if (u.linked) h += '<div class="section-block"><h3>حضور و غیاب ' + esc(u.linked.full_name) + '</h3><div id="stu-att-box" data-sid="' + u.linked.id + '"></div></div>';
       }
       // دانش‌آموز: حضور و غیاب
-      if (u.role === 'student') h += '<div class="section-block"><h3>حضور و غیاب</h3><div id="stu-att-box" data-sid="' + u.id + '"></div></div>';
+      if (u.role === 'student' && S.me.role !== 'student') h += '<div class="section-block"><h3>حضور و غیاب</h3><div id="stu-att-box" data-sid="' + u.id + '"></div></div>';
       // ثبت حضور و غیاب (مسئولان)
       if (S.me.can_att && ATT_ROLES.indexOf(u.role) !== -1) {
         h += '<div class="section-block stu-sheet-open"><button type="button" class="secondary-btn" style="width:100%" data-stu="sheet">📋 ثبت حضور و غیاب' + (u.id === S.me.id ? '' : ' (زیر نظر ' + esc(u.full_name) + ')') + '</button><p class="muted-text small">پس از ثبت، ولی/سرپرست دانش‌آموز در اپ مطلع می‌شود.</p></div>';
@@ -17193,17 +17193,22 @@ bnrLoad();
     }
 
     /* ----- حضور و غیابِ یک دانش‌آموز (خلاصه + فهرست) ----- */
-    async function loadAttBox() {
+    async function loadAttBox(st) {
       const el = $('stu-att-box'); if (!el) return;
       const sid = parseInt(el.getAttribute('data-sid'), 10);
+      st = (st && ATT[st] && st !== 'present') ? st : '';
+      el.setAttribute('data-st', st);
       el.innerHTML = '<p class="muted-text small">در حال بارگذاری…</p>';
       try {
-        const d = await stuFetch('/students/att/history', { student_id: sid, limit: 30 });
+        const d = await stuFetch('/students/att/history', st ? { student_id: sid, limit: 120, status: st } : { student_id: sid, limit: 30 });
         const cur = $('stu-att-box'); if (!cur || cur.getAttribute('data-sid') !== String(sid)) return;
         let h = '<div class="stu-att-sum">';
-        Object.keys(ATT).forEach((k) => { h += '<div class="stu-att-cnt stu-att-' + k + '"><b>' + fa(d.summary[k] || 0) + '</b><small>' + ATT[k][0] + '</small></div>'; });
+        Object.keys(ATT).forEach((k) => { h += '<button type="button" class="stu-att-cnt stu-att-' + k + (st === k ? ' on' : '') + '" data-stu="sv-att-flt" data-s="' + k + '"><b>' + fa(d.summary[k] || 0) + '</b><small>' + ATT[k][0] + '</small></button>'; });
         h += '</div>';
-        if (!d.records.length) h += '<p class="muted-text small">هنوز حضور و غیابی ثبت نشده است.</p>';
+        if (st) h += '<p class="muted-text small">فقط «' + ATT[st][0] + '» نشان داده می‌شود (' + fa(d.records.length) + ' مورد). برای دیدن همه، دوباره روی همان دکمه بزنید.</p>';
+        else if (!(d.summary.absent || d.summary.late || d.summary.excused)) { /* چیزی برای فیلتر نیست */ }
+        else h += '<p class="muted-text small">برای دیدن فقط غیبت‌ها (یا تأخیرها)، روی همان شمارنده بزنید.</p>';
+        if (!d.records.length) h += '<p class="muted-text small">' + (st ? 'موردی با این وضعیت ثبت نشده است.' : 'هنوز حضور و غیابی ثبت نشده است.') + '</p>';
         else {
           h += '<div class="stu-att-list">';
           d.records.forEach((r) => { h += '<div class="stu-att-row"><span>' + esc(jal(r.att_date, true)) + '</span>' + attBadge(r.status) + (r.class_name ? '<small>🏷️ ' + esc(r.class_name) + '</small>' : '') + (r.ses ? '<small>🕒 نوبت ' + fa(r.ses) + '</small>' : '') + (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '</div>'; });
@@ -17302,7 +17307,7 @@ bnrLoad();
           if (x.leave) { h += '<div class="stu-sheet-row stu-sheet-leave"><div class="stu-sheet-name">' + esc(x.full_name) + '</div><div class="stu-leave-badge">🏖️ ' + esc(x.leave) + ' <small>(نیازی به ثبت حضور نیست)</small></div></div>'; return; }
           h += '<div class="stu-sheet-row"><div class="stu-sheet-name">' + esc(x.full_name) + '</div><div class="stu-sheet-btns">';
           Object.keys(ATT).forEach((k) => { h += '<button type="button" class="stu-st stu-att-' + k + (dr.status === k ? ' on' : '') + '" data-stu="sheet-set" data-id="' + x.id + '" data-s="' + k + '" title="' + ATT[k][0] + '">' + ATT[k][1] + '<small>' + ATT[k][0] + '</small></button>'; });
-          h += '</div>' + ((dr.status && dr.status !== 'present') ? '<input type="text" class="stu-note" data-id="' + x.id + '" maxlength="120" placeholder="توضیح (اختیاری)" value="' + esc(dr.note) + '">' : '') + '</div>';
+          h += '</div>' + ((dr.status && dr.status !== 'present') ? '<input type="text" class="stu-note" data-id="' + x.id + '" maxlength="120" placeholder="توضیح کوتاه (مثلاً: دیر آمد سر کلاس / از کلاس رفت)" value="' + esc(dr.note) + '">' : '') + '</div>';
         });
         h += '</div><p class="error-text" id="stu-sheet-err"></p><button type="button" class="secondary-btn" id="stu-sheet-save" style="width:100%" data-stu="sheet-save">' + ((sh.ses && sh.ses.open) ? 'تأیید نوبت ' + fa(sh.ses.open) + (inRoles(['head', 'manager', 'deputy']) ? ' و اطلاع به اولیا' : '') : (inRoles(['head', 'manager', 'deputy']) ? 'ذخیره و اطلاع به اولیا' : 'ذخیره')) + '</button>';
       }
@@ -17774,9 +17779,11 @@ bnrLoad();
       const d = await stuFetch('/school/overview', { student_id: id });
       const sm = d.att.summary;
       let h = '<p class="sv-who">' + esc(d.student.name) + '</p>';
+      if (S.me.role !== 'student') {
       h += '<div class="sv-sec"><h4>حضور و غیاب (۹۰ روز اخیر)</h4><div class="sv-chips"><span class="stu-att stu-att-present">✅ حاضر ' + fa(sm.present) + '</span><span class="stu-att stu-att-absent">❌ غایب ' + fa(sm.absent) + '</span><span class="stu-att stu-att-late">⏰ تأخیر ' + fa(sm.late) + '</span><span class="stu-att stu-att-excused">📝 موجه ' + fa(sm.excused) + '</span></div>';
       if (d.att.recent.length) { h += '<div class="sv-mini">'; d.att.recent.forEach((r) => { h += '<div>' + esc(jal(r.att_date, true)) + ' ' + attBadge(r.status) + (r.note ? ' <small>' + esc(r.note) + '</small>' : '') + '</div>'; }); h += '</div>'; }
       h += '</div>';
+      }
       if (d.fees) h += '<div class="sv-sec"><h4>شهریه</h4><p>هزینه‌ها: <b>' + money(d.fees.charged) + '</b> · پرداخت‌شده: <b>' + money(d.fees.paid) + '</b> · مانده: <b class="' + (d.fees.balance > 0 ? 'sv-neg' : 'sv-pos') + '">' + money(d.fees.balance) + '</b></p>' + svBtn('sv-fee-st', 'جزئیات شهریه', svId(id) + ' data-back="sv-ov-back"') + '</div>';
       if (d.bus) h += '<div class="sv-sec"><h4>سرویس مدرسه</h4><p>راننده: <b>' + esc(d.bus.name) + '</b>' + (d.bus.phone ? ' · ' + esc(fa(d.bus.phone)) : '') + '</p></div>';
       h += '<div class="sv-sec"><h4>نمرات</h4>';
@@ -17789,9 +17796,6 @@ bnrLoad();
       h += '</div><div class="sv-sec"><h4>آزمون‌های آنلاین</h4>';
       if (!d.exams.length) h += '<p class="muted-text small">آزمونی ثبت نشده است.</p>';
       d.exams.forEach((e) => { h += '<div class="sv-grow"><span>' + esc(e.title) + ' <small>' + esc(dtFa(e.at)) + '</small></span><b>' + fa(e.score) + ' از ' + fa(e.total) + '</b></div>'; });
-      h += '</div><div class="sv-sec"><h4>موارد انضباطی</h4>';
-      if (!d.discipline.length) h += '<p class="muted-text small">موردی ثبت نشده است.</p>';
-      d.discipline.forEach((x) => { h += '<div class="sv-grow"><span>' + (DISC_IC[x.kind] || '') + ' <b>' + esc(x.kind_label) + '</b>: ' + esc(x.body) + ' <small>' + esc(jal(x.date)) + '</small></span></div>'; });
       h += '</div>';
       svShell('📊 وضعیت درسی', SV.ovBack, h);
     }
@@ -18614,6 +18618,8 @@ bnrLoad();
     }
     /* وضعیت هر آیکون برای نقش فعلی: show | off (بسته) | hide */
     function fkTileState(t) {
+      if (S.me.role === 'student' && (t.k === 'att' || t.k === 'progress')) return 'hide';   // دانش‌آموز حضور و غیاب و نمودار پیشرفت را نمی‌بیند؛ فقط از گوشی اولیا (بعد از «ارسال به اولیا»)
+      if (S.me.role === 'parent') { const rl = FK.rel || {}; if (t.k === 'att' && !rl.att) return 'hide'; if (t.k === 'progress' && !rl.progress) return 'hide'; }   // ولی تا مدیر/معاون «ارسال به اولیا» را نزده این آیکون‌ها را نمی‌بیند
       if (t.k === 'points' && inRoles(['student', 'parent'])) return 'hide';   // امتیازها برای دانش‌آموز/ولی فقط داخل کارنامه است
       if (t.k === 'att' && !fkIsOwnView() && !inRoles(['head', 'manager', 'deputy']) && FK.duty && FK.duty.att_open === false) return 'off';   // امروز نه کلاس دارد نه کشیک
       return 'show';
@@ -18624,9 +18630,9 @@ bnrLoad();
       const adm = ['head', 'manager', 'deputy'], tch = ['teacher', 'mkt_teacher', 'hifz_teacher'];
       const add = (act, ic, c, bg, t, s, id, badge) => T.push({ act: act, ic: ic, c: c, bg: bg, t: t, s: s, id: id || 0, badge: badge || '' });
       if (r === 'janitor') add('sv-tk', '🎫', '#d6384f', '#fde2e7', 'گزارش و تیکت', 'به مدیر', 0, 'tk');
-      if (r === 'student') add('sv-ov', '📊', '#0aa5c0', '#dff5f9', 'وضعیت درسی من', 'حضور، نمرات، انضباطی', S.me.id);
+      if (r === 'student') add('sv-ov', '📊', '#0aa5c0', '#dff5f9', 'وضعیت درسی من', 'نمرات و امتیاز', S.me.id);
       if (r === 'parent' && kid) {
-        add('sv-ov', '📊', '#0aa5c0', '#dff5f9', 'وضعیت درسی فرزند', 'حضور، نمرات، انضباطی', kid);
+        add('sv-ov', '📊', '#0aa5c0', '#dff5f9', 'وضعیت درسی فرزند', 'حضور (ارسال‌شده) و نمرات', kid);
         add('sv-fee-st', '💰', '#1e9e63', '#e1f5ea', 'شهریه', 'پرداخت‌ها و مانده', kid);
         add('sv-bus', '🚌', '#e8920c', '#fff0d6', 'سرویس مدرسه', 'راننده و تماس');
       }
@@ -18640,6 +18646,7 @@ bnrLoad();
       if (inRoles(adm.concat(['driver']))) add('sv-bus', '🚌', '#e8920c', '#fff0d6', 'سرویس مدرسه', r === 'driver' ? 'دانش‌آموزان من' : 'تخصیص به راننده');
       if (inRoles(adm)) add('sv-an', '📢', '#e8920c', '#fff0d6', 'اعلان به اولیا', 'پیام عمومی');
       if (inRoles(adm)) add('sv-rel', '📨', '#1e9e63', '#e1f5ea', 'ارسال به اولیا', 'حضور و غیاب و امتیاز');
+      if (inRoles(adm)) add('sv-bk', '💾', '#5b6b7b', '#e8edf2', 'پشتیبان‌گیری', 'نسخهٔ پشتیبان این سازمان');
       if (inRoles(adm)) add('sv-grp', '↕️', '#4553c4', '#e4e7f8', 'ترتیب گروه‌ها', 'کلاس‌ها و شعبه‌ها');
       if (r !== 'janitor') add('sv-tk', '🎫', '#d6384f', '#fde2e7', 'تیکت‌ها', r === 'head' || r === 'manager' ? 'پیام‌ها' : 'پیام به مدیر', 0, 'tk');
       if (FK.duty && (FK.duty.can_manage || FK.duty.on_duty)) add('sv-duty', '🛡️', '#7a4b00', '#fff3d1', 'کشیک', FK.duty.on_duty ? 'امروز نوبت شماست' : 'برنامهٔ کشیک');
@@ -18650,7 +18657,7 @@ bnrLoad();
       (o.badge === 'tk' ? '<span class="sv-badge hidden" id="sv-b-sv-tk"></span>' : '') + (o.badge === 'un' && (S.me.unread || 0) ? '<span class="sv-badge">' + fa(S.me.unread) + '</span>' : '') + '</button>';
     function fkShowMenu() {
       if (!S.me) return;
-      svStop(); fkClosePop(); dutyEnsure();
+      svStop(); fkClosePop(); dutyEnsure(); relEnsure();
       const r = S.me.role;
       const limited = ['janitor', 'driver', 'accountant'].indexOf(r) !== -1;
       let h = '<div class="fk-menu"><p class="fk-hello">سلام ' + esc(S.me.full_name) + ' <small>(' + esc(S.me.role_label || LABEL[r] || '') + ')</small></p>';
@@ -18678,6 +18685,7 @@ bnrLoad();
     };
     async function fkGo(k) {
       try {
+        const tt = fkFind(k); if (tt && fkTileState(tt) === 'hide') { fkShowMenu(); return; }
         const map = { sched: 'sv-fk-sc-all', att: 'sv-fk-att', notice: 'sv-fk-nt', points: 'sv-fk-pt', card: 'sv-fk-cd', progress: 'sv-fk-pg', live: 'sv-fk-lv', exam: 'sv-fk-ex' };
         const f = SVA[map[k]]; if (!f) { fkShowMenu(); return; }
         if (!fkIsOwnView()) FK.ptSid = 0;
@@ -18686,6 +18694,7 @@ bnrLoad();
       } catch (e) { svErr(e); }
     }
     SVA['sv-fk-menu'] = async () => { fkShowMenu(); };
+    SVA['sv-att-flt'] = async (t) => { const el = $('stu-att-box'); const curSt = (el && el.getAttribute('data-st')) || ''; const k = t.getAttribute('data-s') || ''; await loadAttBox(curSt === k ? '' : k); };
     SVA['sv-fk-tile'] = async (t) => { await fkGo(t.getAttribute('data-k')); };
     SVA['sv-fk-prof'] = async () => { S.viewId = null; stuRender(); };
 
@@ -18717,7 +18726,7 @@ bnrLoad();
       let h = '';
       if (!d.classes.length) h = '<p class="muted-text small">هنوز کلاسی برای شما تعریف نشده است.' + (d.can_edit ? ' ابتدا از «خدمات مدرسه ← کلاس‌بندی» کلاس بسازید.' : '') + '</p>';
       else {
-        if (!items.length) h += '<p class="muted-text small">هنوز برنامه‌ای ثبت نشده است.</p>';
+        if (!items.length) h += '<p class="muted-text small">برای کلاس‌های شما (' + (d.classes || []).map((c) => esc(c.name)).join('، ') + ') هنوز برنامه‌ای ثبت نشده است. اگر برنامه را برای کلاس دیگری ثبت کرده‌اند، اینجا دیده نمی‌شود.</p>';
         for (let w = 0; w < 7; w++) {
           const rows = items.filter((x) => x.wday === w).sort((a, b) => String(a.start_t).localeCompare(String(b.start_t)) || String(names[a.class_id] || '').localeCompare(String(names[b.class_id] || '')));
           if (!rows.length) continue;
@@ -18799,7 +18808,7 @@ bnrLoad();
     };
 
     /* ---------- گزارش و رصد حضور و غیاب همهٔ کلاس‌ها (رئیس/مدیر/معاون) ---------- */
-    const FK_AR = { from: '', to: '', cls: 0, text: '' };
+    const FK_AR = { from: '', to: '', cls: 0, text: '', st: '' };
     SVA['sv-fk-ar-p'] = async (t) => {
       const k = t.getAttribute('data-p'), e = new Date(), s = new Date();
       if (k === 'yest') { e.setDate(e.getDate() - 1); s.setDate(s.getDate() - 1); }
@@ -18807,6 +18816,7 @@ bnrLoad();
       FK_AR.from = fmtD(s); FK_AR.to = fmtD(e); await SVA['sv-fk-ar']();
     };
     SVA['sv-fk-ar-d'] = async () => { const v = gv('fk-ar-d'); if (!v) return; FK_AR.from = v; FK_AR.to = v; await SVA['sv-fk-ar'](); };
+    SVA['sv-fk-ar-st'] = async (t) => { FK_AR.st = t.getAttribute('data-st') || ''; await SVA['sv-fk-ar'](); };
     SVA['sv-fk-ar-c'] = async () => { FK_AR.cls = parseInt(gv('fk-ar-c'), 10) || 0; await SVA['sv-fk-ar'](); };
     SVA['sv-fk-ar-print'] = async () => { try { window.print(); } catch (e) { throw new Error('چاپ در این دستگاه پشتیبانی نمی‌شود؛ از «کپی متن» استفاده کنید.'); } };
     SVA['sv-fk-ar-copy'] = async () => {
@@ -18823,6 +18833,8 @@ bnrLoad();
       let h = '<div class="sv-btns">' + [['today', 'امروز'], ['yest', 'دیروز'], ['7', '۷ روز اخیر'], ['30', '۳۰ روز اخیر']].map((x) => '<button type="button" class="ghost-btn small-btn" data-stu="sv-fk-ar-p" data-p="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
       h += '<div class="sv-filter"><input type="date" id="fk-ar-d" dir="ltr" value="' + (single ? esc(d.from) : '') + '">' + svBtn('sv-fk-ar-d', 'نمایش روز', '', 'secondary-btn small-btn') + '</div>';
       h += '<div class="sv-filter"><select id="fk-ar-c"><option value="0">همهٔ کلاس‌ها</option>' + d.all_classes.map((c) => '<option value="' + c.id + '"' + (c.id === FK_AR.cls ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' + svBtn('sv-fk-ar-c', 'نمایش کلاس', '', 'secondary-btn small-btn') + '</div>';
+      h += '<div class="sv-btns">' + [['', 'همه'], ['absent', '❌ فقط غایب‌ها'], ['late', '⏰ فقط تأخیرها'], ['excused', '📝 فقط موجه‌ها']].map((x) => '<button type="button" class="' + (FK_AR.st === x[0] ? 'secondary-btn' : 'ghost-btn') + ' small-btn" data-stu="sv-fk-ar-st" data-st="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+      const stF = FK_AR.st;
       h += '<input type="search" id="fk-ar-q" class="sv-rn" placeholder="🔍 جست‌وجو: نام دانش‌آموز، کلاس یا معلم…" autocomplete="off">';
       h += '<div class="fk-card-print fk-ar"><p class="muted-text small">' + (single ? '📅 ' + esc(jal(d.from, true)) : '📅 از ' + esc(jal(d.from)) + ' تا ' + esc(jal(d.to))) + '</p>';
       lines.push('گزارش حضور و غیاب — ' + (single ? jal(d.from, true) : jal(d.from) + ' تا ' + jal(d.to)));
@@ -18833,16 +18845,18 @@ bnrLoad();
           lines.push(c.name + ': حاضر ' + fa(c.counts.present) + '، غایب ' + fa(c.counts.absent) + '، تأخیر ' + fa(c.counts.late) + '، موجه ' + fa(c.counts.excused) + (single && c.id ? '، ثبت‌نشده ' + fa(c.unrecorded) : ''));
         });
         d.classes.forEach((c) => {
-          h += '<details class="fk-ar-cls" data-c="' + esc(srN(c.name + ' ' + (c.teachers || []).join(' '))) + '"' + (FK_AR.cls ? ' open' : '') + '><summary><b>' + esc(c.name) + '</b> ' + cnts(c.counts) + (single && c.id && c.unrecorded ? ' <span class="neg">⚠️ ' + fa(c.unrecorded) + ' ثبت‌نشده</span>' : '') + '</summary>';
-          c.students.forEach((s) => {
+          const stuL = stF ? c.students.filter((s) => s.recs.some((r) => r.s === stF)) : c.students;
+          if (stF && !stuL.length) return;
+          h += '<details class="fk-ar-cls" data-c="' + esc(srN(c.name + ' ' + (c.teachers || []).join(' '))) + '"' + ((FK_AR.cls || stF) ? ' open' : '') + '><summary><b>' + esc(c.name) + '</b> ' + cnts(c.counts) + (single && c.id && c.unrecorded ? ' <span class="neg">⚠️ ' + fa(c.unrecorded) + ' ثبت‌نشده</span>' : '') + '</summary>';
+          stuL.forEach((s) => {
             let row = '<div class="fk-ar-st" data-n="' + esc(srN(s.name)) + '"><b><button type="button" class="fk-ar-nm" data-stu="sv-cls-stu" data-id="' + s.id + '" data-from="sv-fk-ar" title="برگهٔ دانش‌آموز">' + esc(s.name) + '</button></b>';
             if (single) {
               if (!s.recs.length) row += c.id ? '<span class="muted-text small">— ثبت نشده</span>' : '';
               const multi = s.recs.some((x) => x.no > 1);
-              s.recs.forEach((r) => { row += '<span>' + attBadge(r.s) + (multi ? ' <small>🕒 نوبت ' + fa(r.no) + '</small>' : '') + (r.by ? ' <small>👨‍🏫 ' + esc(r.by) + '</small>' : '') + (r.n ? ' <small>' + esc(r.n) + '</small>' : '') + '</span>'; lines.push('  ' + s.name + ' — ' + (ATT[r.s] ? ATT[r.s][0] : r.s) + (multi ? ' (نوبت ' + r.no + ')' : '') + (r.by ? ' (ثبت: ' + r.by + ')' : '')); });
+              (stF ? s.recs.filter((r) => r.s === stF) : s.recs).forEach((r) => { row += '<span>' + attBadge(r.s) + (multi ? ' <small>🕒 نوبت ' + fa(r.no) + '</small>' : '') + (r.by ? ' <small>👨‍🏫 ' + esc(r.by) + '</small>' : '') + (r.n ? ' <small>' + esc(r.n) + '</small>' : '') + '</span>'; lines.push('  ' + s.name + ' — ' + (ATT[r.s] ? ATT[r.s][0] : r.s) + (multi ? ' (نوبت ' + r.no + ')' : '') + (r.by ? ' (ثبت: ' + r.by + ')' : '')); });
             } else {
               row += '<span>' + cnts(s.counts) + '</span>';
-              s.recs.filter((r) => r.s !== 'present').forEach((r) => { row += '<small>' + esc(jal(r.d)) + ' ' + (ATT[r.s] ? ATT[r.s][1] : '') + (r.no > 1 ? ' (نوبت ' + fa(r.no) + ')' : '') + (r.by ? ' · ' + esc(r.by) : '') + '</small>'; });
+              s.recs.filter((r) => (stF ? r.s === stF : r.s !== 'present')).forEach((r) => { row += '<small>' + esc(jal(r.d)) + ' ' + (ATT[r.s] ? ATT[r.s][1] : '') + (r.no > 1 ? ' (نوبت ' + fa(r.no) + ')' : '') + (r.by ? ' · ' + esc(r.by) : '') + (r.n ? ' · ' + esc(r.n) : '') + '</small>'; });
             }
             h += row + '</div>';
           });
@@ -18921,6 +18935,8 @@ bnrLoad();
     const FK_RANGE = { week: 'هفته', month: 'ماه', term: 'ترم', all: 'کل' };
     const fkRangeChips = () => '<div class="sv-btns">' + Object.keys(FK_RANGE).map((r) => svBtn('sv-fk-pt-r', FK_RANGE[r], ' data-r="' + r + '"', FK.range === r ? 'secondary-btn small-btn' : 'ghost-btn small-btn')).join('') + '</div>';
     const fkPts = (n) => (n === null || n === undefined ? '—' : (n > 0 ? '+' : '') + fa(n));
+    /* ورودی امتیاز با دکمهٔ + و − (بدون تایپ عدد تا خطا پیش نیاید؛ بین ‎-۱۰۰ تا ۱۰۰) */
+    const fkStepper = (id, val) => '<div class="fk-step" dir="ltr"><button type="button" class="fk-step-b" data-stu="sv-fk-step" data-t="' + id + '" data-d="-1" aria-label="کم کردن">−</button><input type="text" id="' + id + '" class="fk-step-v" value="' + (parseInt(val, 10) || 0) + '" readonly inputmode="none"><button type="button" class="fk-step-b" data-stu="sv-fk-step" data-t="' + id + '" data-d="1" aria-label="زیاد کردن">+</button></div>';
     const fkBrLab = { '': 'همه', mkt: 'دانش‌آموزی (مکتب)', hifz: 'شعبهٔ حفظ' };
     const fkBrChips = (act) => '<div class="sv-btns">' + Object.keys(fkBrLab).map((b) => svBtn(act, fkBrLab[b], ' data-b="' + b + '"', (FK.br || '') === b ? 'secondary-btn small-btn' : 'ghost-btn small-btn')).join('') + '</div>';
     const fkLeftTxt = (sec) => 'مانده تا پایان مهلت ویرایش: ' + fa(Math.max(1, Math.ceil(sec / 60))) + ' دقیقه';
@@ -18993,18 +19009,51 @@ bnrLoad();
       h += '<div class="sv-chks" id="fk-chks">' + svChecks(list.filter((s) => !FK.br || s.branch === FK.br), 'fk-pt-s', (s) => s.id === pre) + '</div>';
       h += field('نوع', '<select id="fk-pt-c"><option value="study">📚 تحصیلی</option><option value="discipline">⚖️ انضباط</option><option value="extra">🎨 فوق‌برنامه</option></select>');
       h += field('درس (اختیاری؛ برای نمایش در کارنامه)', '<input type="text" id="fk-pt-sub" maxlength="80" list="fk-sub-dl" placeholder="مثلاً قرآن"><datalist id="fk-sub-dl">' + ['قرآن', 'حفظ', 'تجوید', 'احکام', 'عقاید', 'اخلاق', 'سیره'].map((x) => '<option value="' + x + '">').join('') + '</datalist>');
-      h += field('امتیاز (مثبت یا منفی، مثلاً ۵ یا ‎-۳)', '<input type="text" inputmode="numeric" id="fk-pt-n" dir="ltr" placeholder="5">');
+      h += field('امتیاز (با دکمه‌های + و − زیاد یا کم کنید؛ منفی = کسر)', fkStepper('fk-pt-n', 0));
       h += field('دلیل (اختیاری)', '<input type="text" id="fk-pt-r" maxlength="300">');
       h += '<p class="muted-text small">' + (inRoles(['head', 'manager', 'deputy']) ? 'برای اولیای هر دانش‌آموز اعلان ارسال می‌شود.' : 'امتیاز برای مدیر و معاون ثبت می‌شود و فعلاً به اولیا نمی‌رود. تا ۲۰ دقیقه می‌توانید ویرایش یا حذفش کنید؛ بعد از آن دیگر نمی‌بینید.') + '</p>';
       h += svBtn('sv-fk-pt-save', 'ثبت', '', 'secondary-btn sv-wide');
       svShell('🏅 ثبت امتیاز', FK.ptSid ? 'sv-fk-pt-back' : 'sv-fk-pt', h);
     };
+
+    /* ----- پشتیبان‌گیری و بازگردانی اطلاعات این سازمان (رئیس/مدیر/معاون) ----- */
+    SVA['sv-bk'] = async () => {
+      let h = '<div class="sv-sec"><h4>💾 گرفتن پشتیبان</h4><p class="muted-text small">فایلی از اطلاعات همین سازمان (کاربران، کلاس‌ها، حضور و غیاب، نمرات، امتیازها، شهریه و برنامه‌ها) ساخته می‌شود. این فایل شامل رمزهای رمزگذاری‌شدهٔ کاربران و اطلاعات شخصی است؛ آن را جای امن نگه دارید و به کسی ندهید.</p>' +
+        svBtn('sv-bk-make', '⬇️ ساخت و دانلود پشتیبان', '', 'secondary-btn sv-wide') + '<div id="sv-bk-out"></div></div>' +
+        '<div class="sv-sec"><h4>♻️ بازگردانی از فایل پشتیبان</h4><p class="muted-text small">فقط اضافه می‌کند: چیزی که الان در سیستم هست حذف یا عوض نمی‌شود. کاربری که نام کاربری‌اش از قبل هست دست‌نخورده می‌ماند؛ کاربران گم‌شده با تمام سوابقشان برمی‌گردند. شامل آزمون آنلاین، تیکت و اعلان‌های درون‌اپ نیست.</p>' +
+        '<input type="file" id="bk-file" accept=".json,application/json">' + svBtn('sv-bk-imp', '♻️ بازگردانی (فقط اضافه می‌شود)', '', 'secondary-btn sv-wide') + '<div id="sv-bk-res"></div></div>';
+      svShell('💾 پشتیبان‌گیری', 'sv-home', h);
+    };
+    SVA['sv-bk-make'] = async () => {
+      const out = $('sv-bk-out'); if (out) out.innerHTML = '<p class="muted-text small">در حال ساخت…</p>';
+      const r = await stuFetch('/sp/backup/create', {});
+      const url = state.apiUrl.replace(/\/$/, '') + '/sp/backup/download?t=' + encodeURIComponent(r.token);
+      if (out) out.innerHTML = '<p class="muted-text small">آمادهٔ دانلود است (تا ۱۰ دقیقه معتبر؛ هر لینک یک بار). اگر دانلود خودکار شروع نشد، دکمهٔ زیر را بزنید.</p><button type="button" class="secondary-btn sv-wide" data-stu="sv-fk-open" data-u="' + esc(url) + '">⬇️ دانلود فایل ' + esc(r.name || 'backup.json') + '</button>';
+      try { window.open(url, '_blank'); } catch (e) {}
+    };
+    SVA['sv-bk-imp'] = async () => {
+      const res = $('sv-bk-res'), f = $('bk-file') && $('bk-file').files && $('bk-file').files[0];
+      if (!f) throw new Error('اول فایل پشتیبان را انتخاب کنید.');
+      if (f.size > 38 * 1024 * 1024) throw new Error('فایل خیلی بزرگ است.');
+      let obj;
+      try { obj = JSON.parse(await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result || '')); fr.onerror = () => no(new Error('x')); fr.readAsText(f); })); }
+      catch (e) { throw new Error('این فایل خوانده نشد یا پشتیبانِ معتبری نیست.'); }
+      if (!(await svAsk('پشتیبان بازگردانی شود؟ چیزی حذف نمی‌شود؛ فقط کاربران و سوابقِ گم‌شده اضافه می‌شوند.', 'بازگردانی'))) return;
+      if (res) res.innerHTML = '<p class="muted-text small">در حال بازگردانی… (ممکن است چند دقیقه طول بکشد؛ صفحه را نبندید)</p>';
+      const r = await stuFetch('/sp/backup/import', { data: obj });
+      if (res) res.innerHTML = '<p class="cn-note">✅ انجام شد: ' + fa(r.users_added) + ' کاربر اضافه شد، ' + fa(r.users_skipped) + ' کاربر از قبل بود (دست‌نخورده)' + (r.users_blocked ? '، ' + fa(r.users_blocked) + ' کاربر مجاز نبود' : '') + '؛ ' + fa(r.classes_added) + ' کلاس و ' + fa(r.records) + ' رکورد (حضور، نمره، امتیاز و…) اضافه شد.</p>';
+    };
     SVA['sv-fk-all'] = async (t) => { const on = t.getAttribute('data-on') === '1'; document.querySelectorAll('#stu-main .fk-pt-s').forEach((c) => { c.checked = on; }); };
+    SVA['sv-fk-step'] = async (t) => {
+      const inp = $(t.getAttribute('data-t')); if (!inp) return;
+      let v = (parseInt(latin(inp.value), 10) || 0) + (parseInt(t.getAttribute('data-d'), 10) || 0);
+      inp.value = String(Math.max(-100, Math.min(100, v)));
+    };
     SVA['sv-fk-pt-save'] = async (t) => {
       const ids = svPicked('fk-pt-s');
       const n = parseInt(latin(gv('fk-pt-n')), 10);
       if (!ids.length) throw new Error('حداقل یک دانش‌آموز را انتخاب کنید.');
-      if (!n) throw new Error('امتیاز را به‌صورت عدد وارد کنید.');
+      if (!n) throw new Error('با دکمهٔ + یا − امتیاز را مشخص کنید (صفر ثبت نمی‌شود).');
       t.disabled = true;
       try {
         await stuFetch('/sp/points/save', { student_ids: ids, cat: gv('fk-pt-c'), pts: n, subject: gv('fk-pt-sub'), reason: gv('fk-pt-r') });
@@ -19023,14 +19072,14 @@ bnrLoad();
       let h = '<p class="muted-text small">دانش‌آموز: <b>' + esc(r.student) + '</b> — ' + fkLeftTxt(r.left) + '</p>';
       h += field('نوع', '<select id="fk-pt-c">' + sel('study', 0, '📚 تحصیلی') + sel('discipline', 0, '⚖️ انضباط') + sel('extra', 0, '🎨 فوق‌برنامه') + '</select>');
       h += field('درس (اختیاری)', '<input type="text" id="fk-pt-sub" maxlength="80" value="' + esc(r.subject) + '">');
-      h += field('امتیاز (مثبت یا منفی)', '<input type="text" inputmode="numeric" id="fk-pt-n" dir="ltr" value="' + r.pts + '">');
+      h += field('امتیاز (با دکمه‌های + و − زیاد یا کم کنید؛ منفی = کسر)', fkStepper('fk-pt-n', r.pts));
       h += field('دلیل (اختیاری)', '<input type="text" id="fk-pt-r" maxlength="300" value="' + esc(r.reason) + '">');
       h += svBtn('sv-fk-pt-ed-save', 'ذخیرهٔ تغییر', svId(id), 'secondary-btn sv-wide');
       svShell('✏️ ویرایش امتیاز', FK.ptFrom === 'duty' ? 'sv-duty-pt-recent' : 'sv-fk-pt', h);
     };
     SVA['sv-fk-pt-ed-save'] = async (t, id) => {
       const n = parseInt(latin(gv('fk-pt-n')), 10);
-      if (!n) throw new Error('امتیاز را به‌صورت عدد وارد کنید.');
+      if (!n) throw new Error('با دکمهٔ + یا − امتیاز را مشخص کنید (صفر ثبت نمی‌شود).');
       t.disabled = true;
       try { await stuFetch('/sp/points/save', { id, cat: gv('fk-pt-c'), pts: n, subject: gv('fk-pt-sub'), reason: gv('fk-pt-r') }); await fkPtAfter(); } finally { t.disabled = false; }
     };
@@ -19135,6 +19184,19 @@ bnrLoad();
       dutyLoad().then((changed) => { FK.dutyBusy = false; if (changed && $('stu-main') && $('stu-main').querySelector('.fk-menu')) fkShowMenu(); })
         .catch(() => { FK.dutyBusy = false; FK.dutyAt = Date.now(); });
     }
+    /* وضعیت «ارسال‌شده به اولیا» (فقط برای ولی): تعیین می‌کند آیکون حضور و غیاب / نمودار پیشرفت دیده شود یا نه */
+    function relEnsure() {
+      if (!S.me || S.me.role !== 'parent' || FK.relBusy) return;
+      if (FK.relUid !== S.me.id) { FK.rel = null; FK.relAt = 0; }
+      if (FK.relUid === S.me.id && FK.relAt && Date.now() - FK.relAt < 60000) return;
+      FK.relBusy = true;
+      const uid = S.me.id;
+      stuFetch('/sp/rel_status', {}).then((d) => {
+        FK.relBusy = false; FK.relUid = uid; FK.relAt = Date.now();
+        const pv = FK.rel || {}; FK.rel = d || {};
+        if ((pv.att !== FK.rel.att || pv.progress !== FK.rel.progress || pv.pts !== FK.rel.pts) && $('stu-main') && $('stu-main').querySelector('.fk-menu')) fkShowMenu();
+      }).catch(() => { FK.relBusy = false; FK.relUid = uid; FK.relAt = Date.now(); });
+    }
     SVA['sv-duty'] = async () => {
       svLoading('🛡️ کشیک', fkBack);
       await dutyLoad();
@@ -19226,7 +19288,7 @@ bnrLoad();
       h += '<div class="sv-chks">' + svChecks(pk.list, 'fk-pt-s') + '</div>';
       h += field('نوع', '<select id="fk-pt-c"><option value="study">📚 تحصیلی</option><option value="discipline">⚖️ انضباط</option><option value="extra">🎨 فوق‌برنامه</option></select>');
       h += field('درس (اختیاری)', '<input type="text" id="fk-pt-sub" maxlength="80">');
-      h += field('امتیاز (مثبت یا منفی، مثلاً ۵ یا ‎-۳)', '<input type="text" inputmode="numeric" id="fk-pt-n" dir="ltr" placeholder="5">');
+      h += field('امتیاز (با دکمه‌های + و − زیاد یا کم کنید؛ منفی = کسر)', fkStepper('fk-pt-n', 0));
       h += field('دلیل (اختیاری)', '<input type="text" id="fk-pt-r" maxlength="300">');
       h += '<p class="muted-text small">' + (inRoles(['manager', 'deputy', 'head']) ? 'برای اولیای هر دانش‌آموز اعلان ارسال می‌شود.' : 'امتیاز ثبت می‌شود و فعلاً به اولیا نمی‌رود؛ مدیر یا معاون بعداً ارسال می‌کنند. تا ۲۰ دقیقه می‌توانید ویرایش یا حذف کنید.') + '</p>';
       h += svBtn('sv-duty-pt-save', 'ثبت', '', 'secondary-btn sv-wide');
@@ -19242,7 +19304,7 @@ bnrLoad();
       const ids = svPicked('fk-pt-s');
       const n = parseInt(latin(gv('fk-pt-n')), 10);
       if (!ids.length) throw new Error('حداقل یک دانش‌آموز را انتخاب کنید.');
-      if (!n) throw new Error('امتیاز را به‌صورت عدد وارد کنید.');
+      if (!n) throw new Error('با دکمهٔ + یا − امتیاز را مشخص کنید (صفر ثبت نمی‌شود).');
       t.disabled = true;
       try {
         await stuFetch('/duty/points_save', { student_ids: ids, cat: gv('fk-pt-c'), pts: n, subject: gv('fk-pt-sub'), reason: gv('fk-pt-r') });
@@ -19301,7 +19363,7 @@ bnrLoad();
         h += '<div class="fk-overall fk-total">معدل کل: <b>' + fkNum(d.overall) + '</b> از ۲۰ — ' + esc(d.level) + '</div>';
         lines.push('معدل کل: ' + fkNum(d.overall) + ' (' + d.level + ')');
       }
-      h += '<table class="fk-sh-info fk-sh-sum"><tr><th>غیبت</th><td>' + fa(a.absent || 0) + '</td><th>تأخیر</th><td>' + fa(a.late || 0) + '</td><th>مرخصی</th><td>' + fa(a.excused || 0) + '</td></tr><tr><th>کل امتیاز</th><td>' + fkPts(d.points) + '</td><th>رتبهٔ امتیاز در کلاس</th><td colspan="3">' + (d.rank ? fa(d.rank) + ' از ' + fa(d.rank_of) : '-') + '</td></tr></table>';
+      h += '<table class="fk-sh-info fk-sh-sum">' + (S.me.role === 'student' ? '' : '<tr><th>غیبت</th><td>' + fa(a.absent || 0) + '</td><th>تأخیر</th><td>' + fa(a.late || 0) + '</td><th>مرخصی</th><td>' + fa(a.excused || 0) + '</td></tr>') + '<tr><th>کل امتیاز</th><td>' + fkPts(d.points) + '</td><th>رتبهٔ امتیاز در کلاس</th><td colspan="3">' + (d.rank ? fa(d.rank) + ' از ' + fa(d.rank_of) : '-') + '</td></tr></table>';
       const dc = d.discipline || {}, dcTotal = (dc.praise || 0) + (dc.warning || 0) + (dc.violation || 0);
       h += '<table class="fk-sh-info fk-sh-sum"><tr><th>🌟 تشویق</th><td>' + fa(dc.praise || 0) + '</td><th>⚠️ تذکر</th><td>' + fa(dc.warning || 0) + '</td><th>🚫 مورد انضباطی</th><td>' + fa(dc.violation || 0) + '</td></tr></table>';
       lines.push('موارد انضباطی — تشویق: ' + fa(dc.praise || 0) + '، تذکر: ' + fa(dc.warning || 0) + '، مورد انضباطی: ' + fa(dc.violation || 0));
@@ -19314,14 +19376,15 @@ bnrLoad();
       /* ---------- نمای صفحه‌نمایش: تمیز و مناسب موبایل (جدول‌های بالا فقط برای چاپ‌اند: .fk-prn) ---------- */
       const lvC = (v) => (v === null || v === undefined ? '' : v >= 16 ? ' good' : v < 10 ? ' bad' : '');
       const scN = (v) => '<span class="fkc-n' + lvC(v) + '">' + (v === null || v === undefined ? '—' : fkNum(v)) + '</span>';
-      const scP = (v) => '<span class="fkc-n">' + (v === null || v === undefined ? '—' : fkPts(v)) + '</span>';
+      const ptOk = d.points !== null && d.points !== undefined;
+      const scP = (v) => (v === null || v === undefined ? '<span class="fkc-n">—</span>' : (ptOk ? '<span class="fkc-n fkc-pt-link" data-stu="sv-fk-cd-pts" role="button" tabindex="0">' + fkPts(v) + ' ›</span>' : '<span class="fkc-n">' + fkPts(v) + '</span>'));
       const tile = (ic, lb, vl, cls, act, extra) => '<div class="fkc-tile' + (cls ? ' ' + cls : '') + (act ? ' fkc-act' : '') + '"' + (act ? ' data-stu="' + act + '" role="button" tabindex="0"' + (extra || '') : '') + '><span class="fkc-ti">' + ic + '</span><b>' + vl + '</b><small>' + lb + (act ? ' ›' : '') + '</small></div>';
       FK.cardDisc = d.discipline_items || []; FK.cardName = d.student.name;
       let scr = '<div class="fkc fk-scr"><div class="fkc-hero"><div class="fkc-org">' + (d.org ? esc(d.org) : '') + '</div><div class="fkc-t">کارنامهٔ تحصیلی</div><div class="fkc-name">' + esc(d.student.name) + '</div><div class="fkc-chips">' + (d.student.class ? '<span>🏫 ' + esc(d.student.class) + '</span>' : '') + '<span>📚 سال تحصیلی ' + fa(ay) + '-' + fa(ay + 1) + '</span><span>📅 ' + esc(jal(d.today, true)) + '</span></div></div>';
       if (d.overall !== null && d.overall !== undefined) {
         scr += '<div class="fkc-avg"><div class="fkc-ring" style="--p:' + Math.max(0, Math.min(100, Math.round(Number(d.overall) * 5))) + '"><div><b>' + fkNum(d.overall) + '</b><small>از ۲۰</small></div></div><div class="fkc-avg-t"><small>معدل کل</small><span class="fkc-lvl' + (d.overall < 10 ? ' bad' : '') + '">' + esc(d.level) + '</span></div></div>';
       }
-      scr += '<div class="fkc-tiles">' + tile('❌', 'غیبت', fa(a.absent || 0)) + tile('⏰', 'تأخیر', fa(a.late || 0)) + tile('🏖️', 'مرخصی', fa(a.excused || 0)) + tile('🏅', 'کل امتیاز', d.points === null || d.points === undefined ? '—' : fkPts(d.points), '', d.points === null || d.points === undefined ? '' : 'sv-fk-cd-pts') + tile('🏆', 'رتبه در کلاس', d.rank ? fa(d.rank) + ' از ' + fa(d.rank_of) : '—', 'fkc-wide') + '</div>';
+      scr += '<div class="fkc-tiles">' + (S.me.role === 'student' ? '' : tile('❌', 'غیبت', fa(a.absent || 0)) + tile('⏰', 'تأخیر', fa(a.late || 0)) + tile('🏖️', 'مرخصی', fa(a.excused || 0))) + tile('🏅', 'کل امتیاز', d.points === null || d.points === undefined ? '—' : fkPts(d.points), '', d.points === null || d.points === undefined ? '' : 'sv-fk-cd-pts') + tile('🏆', 'رتبه در کلاس', d.rank ? fa(d.rank) + ' از ' + fa(d.rank_of) : '—', 'fkc-wide') + '</div>';
       if (!d.classes.length) scr += '<p class="muted-text small">هنوز نمره‌ای ثبت نشده است.</p>';
       d.classes.forEach((c) => {
         scr += '<div class="fkc-card"><div class="fkc-ch"><span>🏫 ' + esc(c.name) + '</span><span class="fkc-cavg">معدل ' + fkNum(c.avg) + ' · ' + esc(c.level) + '</span></div>';
@@ -19334,7 +19397,7 @@ bnrLoad();
         scr += '</div>';
       });
       if (extra.length) {
-        scr += '<div class="fkc-card"><div class="fkc-ch"><span>🏅 امتیازهای بدون نمره / سایر</span></div>' + extra.map((k) => '<div class="fkc-row"><span>' + esc(k || 'سایر امتیازها (بدون درس)') + '</span><b>' + fkPts(Number(bs[k])) + '</b></div>').join('') + '</div>';
+        scr += '<div class="fkc-card"><div class="fkc-ch"><span>🏅 امتیازهای بدون نمره / سایر</span></div>' + extra.map((k) => '<div class="fkc-row"><span>' + esc(k || 'سایر امتیازها (بدون درس)') + '</span><b' + (ptOk ? ' class="fkc-pt-link" data-stu="sv-fk-cd-pts" role="button" tabindex="0"' : '') + '>' + fkPts(Number(bs[k])) + (ptOk ? ' ›' : '') + '</b></div>').join('') + '</div>';
       }
       scr += '<div class="fkc-card"><div class="fkc-ch"><span>⚖️ انضباط</span></div><div class="fkc-tiles fkc-tiles3">' + tile('🌟', 'تشویق', fa(dc.praise || 0), 'fkc-good', 'sv-fk-cd-dc', ' data-kind="praise"') + tile('⚠️', 'تذکر', fa(dc.warning || 0), 'fkc-warn', 'sv-fk-cd-dc', ' data-kind="warning"') + tile('🚫', 'مورد انضباطی', fa(dc.violation || 0), 'fkc-bad', 'sv-fk-cd-dc', ' data-kind="violation"') + '</div><p class="muted-text small" style="margin:6px 0 0">برای دیدن جزئیات و دلیل هر مورد، روی همان مورد بزنید.</p>';
       scr += '</div>';
@@ -19342,7 +19405,7 @@ bnrLoad();
       scr += '</div>';
       h = scr + h;
       h += '<div class="stu-actions">' + svBtn('sv-fk-print', '🖨️ چاپ / ذخیره PDF') + svBtn('sv-fk-copy', '📋 کپی متن') + (d.can_send ? svBtn('sv-fk-send', '📤 ارسال کارنامه به والدین', '', 'secondary-btn') : '') + '</div>';
-      lines.push('جمع امتیازات: ' + fkPts(d.points) + (d.rank ? ' | رتبه ' + d.rank + ' از ' + d.rank_of : '')); lines.push('غیبت: ' + fa(a.absent || 0) + '، تأخیر: ' + fa(a.late || 0) + '، مرخصی: ' + fa(a.excused || 0));
+      lines.push('جمع امتیازات: ' + fkPts(d.points) + (d.rank ? ' | رتبه ' + d.rank + ' از ' + d.rank_of : '')); if (S.me.role !== 'student') lines.push('غیبت: ' + fa(a.absent || 0) + '، تأخیر: ' + fa(a.late || 0) + '، مرخصی: ' + fa(a.excused || 0));
       fkCardText = lines.join('\n');
       svShell('📊 کارنامه', fkIsOwnView() ? fkBack : 'sv-fk-cd', h);
     };
@@ -19884,6 +19947,33 @@ function cnMaybeShowCode() {
   } catch (e) {}
 }
 
+/* ---------- تایمر انتظار تا دور بعدی (ساعت : دقیقه : ثانیه) ---------- */
+function cnWaitParts(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const p2 = (n) => cnFa(String(n).padStart(2, '0'));
+  return { h: p2(Math.floor(sec / 3600)), m: p2(Math.floor((sec % 3600) / 60)), s: p2(sec % 60) };
+}
+function cnWaitHtml(me, s) {
+  const secs = Number(me.wait_secs) || 0;
+  const end = Date.now() + secs * 1000, p = cnWaitParts(secs);
+  return `<div class="cn-note cn-warn cn-wait" data-end="${end}"><p>سهمیهٔ ${cnFa((s && s.daily_limit) || '')} دورِ شما در ۲۴ ساعت گذشته تمام شد. ۲۴ ساعت بعد از اولین دورِ آن، دوباره می‌توانید به مسابقه برگردید.</p><p class="cn-wait-lbl">زمان باقی‌مانده تا دور بعدی:</p><div class="cn-wait-t" dir="ltr"><span><b data-u="h">${p.h}</b><small>ساعت</small></span><i>:</i><span><b data-u="m">${p.m}</b><small>دقیقه</small></span><i>:</i><span><b data-u="s">${p.s}</b><small>ثانیه</small></span></div></div>`;
+}
+function cnWaitTick() {
+  const els = document.querySelectorAll('.cn-wait[data-end]');
+  for (let i = 0; i < els.length; i++) {
+    const el = els[i], left = Math.ceil((Number(el.getAttribute('data-end')) - Date.now()) / 1000);
+    if (left <= 0) {
+      el.removeAttribute('data-end');
+      el.innerHTML = '<p>✅ زمان انتظار تمام شد! می‌توانید دوباره به مسابقه برگردید.</p><button class="secondary-btn" type="button" id="cn-wait-go">🔁 رفتن به مسابقه</button>';
+      const g = el.querySelector('#cn-wait-go'); if (g) g.addEventListener('click', function () { cnOpen(); });
+      continue;
+    }
+    const p = cnWaitParts(left);
+    ['h', 'm', 's'].forEach(function (u) { const b = el.querySelector('[data-u="' + u + '"]'); if (b) b.textContent = p[u]; });
+  }
+}
+setInterval(cnWaitTick, 1000);
+
 function cnLeagueClass(i) { return 'cn-l' + Math.max(0, Math.min(2, i | 0)); }
 
 function cnRenderHome(scrollBoard) {
@@ -19895,7 +19985,7 @@ function cnRenderHome(scrollBoard) {
   else nextTxt = 'شما در بالاترین لیگ هستید 👑';
   let plays;
   if (me.plays_left < 0) plays = '';
-  else if (me.plays_left === 0) plays = `<p class="cn-note cn-warn">امروز ${cnFa(s.daily_limit)} دور را بازی کرده‌اید و سهمیهٔ امروز تمام شد؛ فردا دوباره بیایید.</p>`;
+  else if (me.plays_left === 0) plays = cnWaitHtml(me, s);
   else plays = `<p class="cn-note">دورهای باقی‌ماندهٔ امروز: <b>${cnFa(me.plays_left)}</b> از ${cnFa(s.daily_limit)}</p>`;
   const canPlay = me.plays_left !== 0;
   let chips = '';
@@ -20015,12 +20105,13 @@ async function cnStart() {
     res = await cnPost('/contest/start', { device_id: cnS.device, league_id: cnS.leagueId || 0 });
   } catch (e) {
     if (currentTab !== 'contest') return;
+    if (e && e.srvCode === 'daily_limit') { cnOpen(); return; }
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t || 'شروع'; }
     try { appAlert('contest_start_err', null, { text: cnErrText(e), title: 'شروع نشد', icon: '⚠️', tone: 'warn' }); } catch (e2) {}
     return;
   }
   if (currentTab !== 'contest') return;
-  cnS.round = res; cnS.i = 0; cnS.answers = []; cnS.okList = []; cnS.locked = true;
+  cnS.round = res; cnS.i = 0; cnS.answers = []; cnS.okList = []; cnS.locked = true; cnS.pauseMs = 0; cnS.pauseAt = 0;
   cnS.limitMs = (Number(res.seconds) || 15) * 1000;
   cnS.phase = 'count';
   cnSetPlaying(true);
@@ -20078,7 +20169,7 @@ function cnTick() {
   if (fill) { fill.style.width = (100 * left / cnS.limitMs).toFixed(1) + '%'; fill.classList.toggle('urgent', left <= 5000); }
   if (tm) { tm.textContent = cnFa(Math.ceil(left / 1000)); tm.classList.toggle('urgent', left <= 5000); }
 }
-function cnLock(choice, ms, timedOut) {
+function cnLock(choice, ms, timedOut, intr) {
   cnS.locked = true;
   if (cnTimer) { clearInterval(cnTimer); cnTimer = null; }
   cnS.answers.push({ c: choice, t: Math.max(0, Math.min(cnS.limitMs, Math.round(ms))) });
@@ -20105,12 +20196,17 @@ function cnLock(choice, ms, timedOut) {
     cnS.phase = 'send';
     const after = document.getElementById('cn-after');
     if (after) after.innerHTML = `
-      <p class="cn-note ${timedOut ? 'cn-warn' : ''}">${timedOut ? '⏱ زمان این سؤال تمام شد. ' : '✅ '}پاسخ هر ${cnFa(cnS.round.questions.length)} سؤال ثبت شد. برای دریافت نتیجه، پاسخ‌ها را ارسال کنید.</p>
+      <p class="cn-note ${(timedOut || intr) ? 'cn-warn' : ''}">${intr ? '📞 برنامه از جلوی چشم رفت (تماس یا برنامهٔ دیگر)؛ امتیاز این سؤال از دست رفت. ' : (timedOut ? '⏱ زمان این سؤال تمام شد. ' : '✅ ')}پاسخ هر ${cnFa(cnS.round.questions.length)} سؤال ثبت شد. برای دریافت نتیجه، پاسخ‌ها را ارسال کنید.</p>
       <p class="cn-note cn-warn hidden" id="cn-send-msg"></p>
       <button class="secondary-btn ga-start" id="cn-send-btn">📤 ارسال پاسخ‌ها</button>`;
     const sb = document.getElementById('cn-send-btn'); if (sb) sb.addEventListener('click', cnSend);
   } else {
-    cnAdvance = setTimeout(() => { cnS.i++; cnShowQuestion(); }, timedOut ? 1100 : 900);
+    if (intr) {
+      const after = document.getElementById('cn-after');
+      if (after) after.innerHTML = '<p class="cn-note cn-warn">📞 برنامه از جلوی چشم رفت (تماس یا برنامهٔ دیگر)؛ امتیاز این سؤال از دست رفت. هر وقت آماده بودید ادامه دهید.</p><button class="secondary-btn ga-start" id="cn-cont-btn">▶ ادامهٔ آزمون</button>';
+      const cb = document.getElementById('cn-cont-btn');
+      if (cb) cb.addEventListener('click', () => { if (cnS.phase !== 'play') return; cnPauseClose(); cnS.i++; cnShowQuestion(); });
+    } else cnAdvance = setTimeout(() => { cnS.i++; cnShowQuestion(); }, timedOut ? 1100 : 900);
   }
 }
 function cnPick(k) {
@@ -20118,6 +20214,15 @@ function cnPick(k) {
   const now = Date.now();
   if (now > cnS.deadline + 150) { cnTimeout(); return; }
   cnLock(k, now - cnS.qStart, false);
+}
+/* وقتی اپ از جلوی چشم برود (تماس تلفنی و...): سؤال جاری سوخته می‌شود و آزمون تا «ادامه» می‌ایستد */
+function cnInterrupt() {
+  if (cnS.phase !== 'play' || cnS.locked) return;
+  cnS.pauseAt = Date.now();
+  cnLock(-1, cnS.limitMs, true, true);
+}
+function cnPauseClose() {
+  if (cnS.pauseAt) { cnS.pauseMs = (cnS.pauseMs || 0) + (Date.now() - cnS.pauseAt); cnS.pauseAt = 0; }
 }
 function cnTimeout() {
   if (cnS.phase !== 'play' || cnS.locked) return;
@@ -20161,12 +20266,13 @@ async function cnSend() {
     if (msg) { msg.textContent = 'اینترنت وصل نیست؛ پاسخ‌ها ارسال نشد. اینترنت را روشن کنید و دوباره بزنید.'; msg.classList.remove('hidden'); }
     return;
   }
+  cnPauseClose();
   cnS.phase = 'sending';
   if (msg) msg.classList.add('hidden');
   if (btn) { btn.disabled = true; btn.textContent = 'در حال ارسال…'; }
   let res;
   try {
-    res = await cnPost(cnS.mode === 'tn' ? '/tn/submit' : '/contest/submit', { device_id: cnS.device, round_id: cnS.round.round_id, answers: cnS.answers });
+    res = await cnPost(cnS.mode === 'tn' ? '/tn/submit' : '/contest/submit', { device_id: cnS.device, round_id: cnS.round.round_id, answers: cnS.answers, pause: Math.round((cnS.pauseMs || 0) / 1000) });
   } catch (e) {
     if (currentTab !== 'contest') return;
     if (e.code === 'network' || e.code === 'bad_json' || /^http_5/.test(e.code || '')) {
@@ -20217,7 +20323,7 @@ function cnShowResult(res) {
       <div><b>${cnFa(me.rank)}</b><span>رتبه از ${cnFa(me.league_size)}</span></div>
     </div>
     <p class="cn-note"><span class="cn-badge ${cnLeagueClass(me.league)}">${cnEsc(me.league_name)}</span></p>
-    ${me.plays_left === 0 ? '<p class="cn-note cn-warn">سهمیهٔ امروز شما تمام شد؛ فردا دوباره بیایید.</p>' : (me.plays_left > 0 ? `<p class="cn-note">دورهای باقی‌ماندهٔ امروز: <b>${cnFa(me.plays_left)}</b></p>` : '')}
+    ${me.plays_left === 0 ? cnWaitHtml(me, cnS.settings || {}) : (me.plays_left > 0 ? `<p class="cn-note">دورهای باقی‌ماندهٔ امروز: <b>${cnFa(me.plays_left)}</b></p>` : '')}
     <div class="ga-result-btns">
       ${canAgain ? '<button class="secondary-btn" id="cn-again-btn">🔁 دور جدید</button>' : ''}
       <button class="ghost-btn" id="cn-board-btn">🏅 جدول رده‌بندی</button>
@@ -20480,7 +20586,7 @@ async function cnTnStart(t, btn) {
   }
   if (currentTab !== 'contest') return;
   cnS.mode = 'tn'; cnS.tnId = t;
-  cnS.round = res; cnS.i = 0; cnS.answers = []; cnS.okList = []; cnS.locked = true;
+  cnS.round = res; cnS.i = 0; cnS.answers = []; cnS.okList = []; cnS.locked = true; cnS.pauseMs = 0; cnS.pauseAt = 0;
   cnS.limitMs = (Number(res.seconds) || 15) * 1000;
   cnS.phase = 'count';
   cnSetPlaying(true);
@@ -23672,8 +23778,9 @@ function hpToday() {
 function hpLoad() {
   try { const p = JSON.parse(localStorage.getItem(HP_KEY) || 'null'); return (p && p.v === 1) ? p : null; } catch (e) { return null; }
 }
-function hpSave(p) { try { localStorage.setItem(HP_KEY, JSON.stringify(p)); } catch (e) {} }
+function hpSave(p) { try { localStorage.setItem(HP_KEY, JSON.stringify(p)); } catch (e) {} try { hpQueuePush(); } catch (e) {} }
 function hpStop() {
+  try { hpPlayStop(); } catch (e) {}
   if (hpTimer) { clearInterval(hpTimer); hpTimer = null; }
   if (hpAdvance) { clearTimeout(hpAdvance); hpAdvance = null; }
 }
@@ -23884,7 +23991,8 @@ function hpShowSetup(edit) {
     '<button class="secondary-btn ga-start" id="hp-go">' + (edit ? '💾 ذخیرهٔ تغییر' : '🚀 شروع برنامه') + '</button>' +
     (edit ? '<button class="secondary-btn hp-gap" id="hp-reset">🗑 پاک‌کردن برنامه و شروع دوباره</button>' : '') +
     (edit ? '<button class="secondary-btn hp-gap" id="hp-cancel">انصراف</button>' : '') +
-    '</div>');
+    '</div>' + (edit ? '' : '<div class="ga-card hp-card">' + hpRestoreBoxHtml() + '</div>'));
+  if (!edit) hpBindRestore();
   const root = hpRoot();
   let curUnit = unit;
   const sync = function () {
@@ -23957,7 +24065,8 @@ function hpShowHome(plan) {
     else msg = '<p class="hp-msg">تا قبولی در هر دو آزمون، درس بعدی داده نمی‌شود.</p>';
     body = '<div class="ga-card hp-card"><p class="hp-lab">📖 درس شما' + (c.assigned === today ? ' (امروز)' : ' (از ' + hpFa(c.assigned.replace(/-/g, '/')) + ')') + '</p>' +
       '<p class="hp-loc">' + hpEsc(hpLabel(D, c.from, c.to)) + '</p>' +
-      '<div class="hp-verse" dir="rtl">' + txt + '</div>' + msg + '</div>' +
+      '<div class="hp-verse" dir="rtl">' + txt + '</div>' +
+      '<div class="hp-au"><p class="hp-lab">🎧 قرائت درس با قاریِ مورد علاقهٔ شما: <b id="hp-au-rn">…</b></p><button class="secondary-btn ga-start" id="hp-au-play" type="button">▶ پخش قرائت درس</button><p class="muted-text small" id="hp-au-st"></p></div>' + msg + '</div>' +
       '<div class="ga-card hp-card hp-ex"><div class="hp-ex-h"><b>۱) آزمون درس امروز</b><span class="hp-badge ' + (c.dailyOk ? 'ok' : '') + '">' + (c.dailyOk ? '✅ قبول' : '⏳ مانده') + '</span></div>' +
       '<small>همین درس را از شما می‌پرسد' + (c.dailyOk ? ' (' + hpFa(c.dailyScore) + ' امتیاز)' : '') + '.</small>' +
       '<button class="secondary-btn ga-start" id="hp-ex-daily">' + (c.dailyOk ? '🔁 دوباره آزمون بده' : '📝 شروع آزمون') + '</button></div>' +
@@ -23968,7 +24077,20 @@ function hpShowHome(plan) {
   hpSet('<div class="ga-card hp-card"><div class="ga-hero">🌙</div><h3 class="ga-title">می‌خواهم حافظ شوم</h3>' + sw + stats + '</div>' + body +
     '<div class="ga-card hp-card"><button class="secondary-btn hp-gap0" id="hp-edit">✏️ تغییر برنامه</button>' +
     '<button class="secondary-btn hp-gap" id="hp-contest">🏆 آشنایی با مسابقهٔ قرآنی</button>' +
-    '<p class="muted-text small hp-foot">پیشرفت شما فقط روی همین گوشی ذخیره می‌شود.</p></div>');
+    '<div id="hp-id-box"></div></div>');
+  hpRenderIdBox();
+  const aup = document.getElementById('hp-au-play');
+  if (aup && c) {
+    hpFavReciter().then(function (rid) {
+      if (currentTab !== 'hifz-plan') return;
+      hpS.rec = rid;
+      const rn = document.getElementById('hp-au-rn'); if (rn) rn.textContent = reciterNameById(rid);
+    });
+    aup.addEventListener('click', function () {
+      if (hpAudio && aup.textContent.indexOf('توقف') >= 0) { hpPlayStop(); const e = document.getElementById('hp-au-st'); if (e) e.textContent = ''; return; }
+      hpPlayLesson(c.from, c.to, hpS.rec || currentReciter || 'ar.alafasy');
+    });
+  }
   document.getElementById('hp-toggle').addEventListener('click', function () {
     const p = hpLoad(); if (!p) return;
     p.enabled = !p.enabled; hpSave(p); hpOpen();
@@ -23977,6 +24099,126 @@ function hpShowHome(plan) {
   document.getElementById('hp-contest').addEventListener('click', function () { switchToTab('contest', { push: true }); });
   const d = document.getElementById('hp-ex-daily'); if (d) d.addEventListener('click', function () { hpStartExam('daily'); });
   const r = document.getElementById('hp-ex-rev'); if (r) r.addEventListener('click', function () { hpStartExam('review'); });
+}
+
+
+/* ---------- قرائت درس با قاریِ مورد علاقه (صوت‌ها در همان حافظهٔ بخش قرآن ذخیره می‌شوند و بین دو بخش مشترک‌اند) ---------- */
+var hpAudio = null, hpAudioSess = 0, hpAudioUrl = null;
+// قاری مورد علاقه = قاری‌ای که بیشترین آیه‌اش روی این گوشی دانلود شده؛ اگر چیزی دانلود نشده، قاری انتخاب‌شده در بخش قرآن
+async function hpFavReciter() {
+  try {
+    const m = await getCachedAyahMap();
+    let best = '', n = 0;
+    RECITERS.forEach(function (r) { const c = m[r.id] ? m[r.id].size : 0; if (c > n) { n = c; best = r.id; } });
+    if (best) return best;
+  } catch (e) {}
+  return currentReciter || 'ar.alafasy';
+}
+function hpPlayStop() {
+  hpAudioSess++;
+  if (hpAudio) { try { hpAudio.onended = null; hpAudio.onerror = null; hpAudio.pause(); } catch (e) {} }
+  if (hpAudioUrl) { try { URL.revokeObjectURL(hpAudioUrl); } catch (e) {} hpAudioUrl = null; }
+  const b = document.getElementById('hp-au-play'); if (b) b.textContent = '▶ پخش قرائت درس';
+}
+async function hpPlayLesson(from, to, reciter) {
+  hpPlayStop();
+  const sess = hpAudioSess;
+  try { if (typeof recitationAudio !== 'undefined' && recitationAudio) recitationAudio.pause(); } catch (e) {}
+  if (!hpAudio) hpAudio = new Audio();
+  try { hpAudio.src = SILENT_WAV_URI; const pr = hpAudio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+  const st = function (m) { const e = document.getElementById('hp-au-st'); if (e) e.textContent = m; };
+  const btn = document.getElementById('hp-au-play'); if (btn) btn.textContent = '⏹ توقف';
+  for (let i = from; i <= to; i++) {
+    if (sess !== hpAudioSess) return;
+    const g = i + 1;
+    st('آیهٔ ' + hpFa(hpS.D.flat[i].n) + ' (' + hpFa(i - from + 1) + ' از ' + hpFa(to - from + 1) + ')…');
+    let blob = await findCachedAyahAudio(reciter, g);
+    if (!blob && navigator.onLine !== false) { await ensureAyahCached(reciter, g, 15000); blob = await findCachedAyahAudio(reciter, g); }
+    if (sess !== hpAudioSess) return;
+    let src = '';
+    if (blob) { src = URL.createObjectURL(blob); hpAudioUrl = src; }
+    else if (navigator.onLine !== false) src = buildAudioUrl(reciter, AUDIO_BITRATES[0], g);
+    else { st('اینترنت وصل نیست و صوت این آیه روی گوشی ذخیره نشده است.'); hpPlayStop(); return; }
+    if (i < to && navigator.onLine !== false) { ensureAyahCached(reciter, g + 1, 20000); }
+    await new Promise(function (res) {
+      hpAudio.onended = res; hpAudio.onerror = res;
+      hpAudio.src = src;
+      const pr = hpAudio.play(); if (pr && pr.catch) pr.catch(res);
+    });
+    if (hpAudioUrl) { try { URL.revokeObjectURL(hpAudioUrl); } catch (e) {} hpAudioUrl = null; }
+  }
+  if (sess === hpAudioSess) { st('✅ قرائت درس تمام شد.'); hpPlayStop(); }
+}
+
+/* ---------- آی‌دی حفظ: پیشرفت روی سایت هم نگه داشته می‌شود تا با گوشی جدید/گمشده ادامه پیدا کند ---------- */
+var HP_CODE_KEY = 'arefanejam_hifz_code';
+var hpPushTimer = null;
+function hpCode() { try { return localStorage.getItem(HP_CODE_KEY) || ''; } catch (e) { return ''; } }
+function hpCodeFmt(c) { return String(c || '').replace(/(.{4})(?=.)/g, '$1-'); }
+function hpCodeClean(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function hpQueuePush() {
+  if (!hpCode()) return;
+  if (hpPushTimer) clearTimeout(hpPushTimer);
+  hpPushTimer = setTimeout(hpPushNow, 2000);
+}
+async function hpPushNow() {
+  hpPushTimer = null;
+  const code = hpCode(), plan = hpLoad();
+  if (!code || !plan || navigator.onLine === false) return;
+  try { await cnPost('/hifz/save', { code: code, data: plan }); }
+  catch (e) {
+    if (e && e.srvCode === 'not_found') { try { localStorage.removeItem(HP_CODE_KEY); } catch (e2) {} try { hpRenderIdBox(); } catch (e3) {} }
+  }
+}
+
+function hpRenderIdBox() {
+  const box = document.getElementById('hp-id-box'); if (!box) return;
+  const code = hpCode();
+  if (code) {
+    box.innerHTML = '<div class="hp-id"><p class="hp-lab">🆔 آی‌دی حفظ شما</p><div class="hp-id-code" dir="ltr" id="hp-id-val">' + hpEsc(hpCodeFmt(code)) + '</div>' +
+      '<small class="muted-text">این آی‌دی را یادداشت کنید. اگر گوشی را گم کردید یا عوض کردید، با وارد کردن آن در «می‌خواهم حافظ شوم» پیشرفت شما برمی‌گردد. هر کس این آی‌دی را داشته باشد می‌تواند پیشرفت را ببیند؛ پس آن را به دیگران ندهید.</small>' +
+      '<button class="secondary-btn hp-gap" id="hp-id-copy" type="button">📋 کپی آی‌دی</button><p class="muted-text small" id="hp-id-st"></p></div>';
+    document.getElementById('hp-id-copy').addEventListener('click', function () {
+      const st = document.getElementById('hp-id-st');
+      try { navigator.clipboard.writeText(hpCodeFmt(code)).then(function () { if (st) st.textContent = 'کپی شد.'; }, function () { if (st) st.textContent = 'کپی نشد؛ آی‌دی را دستی یادداشت کنید.'; }); } catch (e) { if (st) st.textContent = 'کپی نشد؛ آی‌دی را دستی یادداشت کنید.'; }
+    });
+    hpQueuePush();
+  } else {
+    box.innerHTML = '<div class="hp-id"><p class="hp-lab">🆔 آی‌دی حفظ</p><small class="muted-text">با ساخت آی‌دی، پیشرفت حفظ شما روی سایت هم نگه‌داری می‌شود و با گوشی جدید می‌توانید ادامه دهید. (نیاز به اینترنت)</small>' +
+      '<button class="secondary-btn hp-gap" id="hp-id-make" type="button">🆔 ساخت آی‌دی</button><p class="cn-note cn-warn hidden" id="hp-id-err"></p></div>';
+    document.getElementById('hp-id-make').addEventListener('click', async function () {
+      const b = this, er = document.getElementById('hp-id-err');
+      if (navigator.onLine === false) { er.textContent = 'اینترنت وصل نیست.'; er.classList.remove('hidden'); return; }
+      b.disabled = true; b.textContent = 'در حال ساخت…';
+      try {
+        const r = await cnPost('/hifz/create', { data: hpLoad() });
+        try { localStorage.setItem(HP_CODE_KEY, r.code); } catch (e) {}
+        hpRenderIdBox();
+      } catch (e) { b.disabled = false; b.textContent = '🆔 ساخت آی‌دی'; er.textContent = (e && e.serverMsg) ? e.message : 'ساخت آی‌دی انجام نشد؛ دوباره تلاش کنید.'; er.classList.remove('hidden'); }
+    });
+  }
+}
+// بازیابی با آی‌دی (در صفحهٔ شروع برنامه، برای گوشی جدید)
+function hpRestoreBoxHtml() {
+  return '<div class="hp-id"><p class="hp-lab">🆔 قبلاً برنامهٔ حفظ داشتید؟</p><small class="muted-text">آی‌دی حفظ خود را وارد کنید تا ادامهٔ برنامه برگردد.</small>' +
+    '<input type="text" id="hp-id-in" class="hp-inp" dir="ltr" placeholder="XXXX-XXXX-XXXX" autocomplete="off">' +
+    '<button class="secondary-btn hp-gap" id="hp-id-restore" type="button">♻️ بازیابی پیشرفت</button><p class="cn-note cn-warn hidden" id="hp-id-rerr"></p></div>';
+}
+function hpBindRestore() {
+  const b = document.getElementById('hp-id-restore'); if (!b) return;
+  b.addEventListener('click', async function () {
+    const er = document.getElementById('hp-id-rerr'), code = hpCodeClean(document.getElementById('hp-id-in').value);
+    const bad = function (m) { er.textContent = m; er.classList.remove('hidden'); b.disabled = false; b.textContent = '♻️ بازیابی پیشرفت'; };
+    if (code.length < 12) { bad('آی‌دی را کامل وارد کنید.'); return; }
+    if (navigator.onLine === false) { bad('اینترنت وصل نیست.'); return; }
+    b.disabled = true; b.textContent = 'در حال بازیابی…';
+    try {
+      const r = await cnPost('/hifz/load', { code: code });
+      if (!r || !r.data || r.data.v !== 1) { bad('اطلاعات این آی‌دی معتبر نیست.'); return; }
+      try { localStorage.setItem(HP_KEY, JSON.stringify(r.data)); localStorage.setItem(HP_CODE_KEY, code); } catch (e) {}
+      hpOpen();
+    } catch (e) { bad((e && e.serverMsg) ? e.message : 'بازیابی انجام نشد؛ آی‌دی و اینترنت را بررسی کنید.'); }
+  });
 }
 
 /* ---------- آزمون ---------- */
@@ -24035,6 +24277,10 @@ function hpShowQ() {
   hpTick();
   hpTimer = setInterval(hpTick, 100);
 }
+function hpInterrupt() {
+  if (hpS.phase !== 'play' || hpS.locked) return;
+  hpLock(-1, HP_SECS * 1000, true);
+}
 function hpTick() {
   if (hpS.phase !== 'play' || hpS.locked) return;
   const left = hpS.deadline - Date.now();
@@ -24048,7 +24294,7 @@ function hpPick(k) {
   if (hpS.phase !== 'play' || hpS.locked) return;
   hpLock(k, Date.now() - hpS.start);
 }
-function hpLock(choice, ms) {
+function hpLock(choice, ms, intr) {
   hpS.locked = true;
   if (hpTimer) { clearInterval(hpTimer); hpTimer = null; }
   const q = hpS.qs[hpS.i], ok = choice === q.ans;
@@ -24064,6 +24310,16 @@ function hpLock(choice, ms) {
   const dots = document.querySelectorAll('.ga-dots .ga-dot');
   if (dots[hpS.i]) { dots[hpS.i].classList.remove('cur'); dots[hpS.i].classList.add(ok ? 'ok' : 'bad'); }
   const last = hpS.i === hpS.qs.length - 1;
+  if (intr) {
+    const card = document.querySelector('.cn-qcard');
+    if (card) {
+      const w = document.createElement('div');
+      w.innerHTML = '<p class="cn-note cn-warn">📞 برنامه از جلوی چشم رفت (تماس یا برنامهٔ دیگر)؛ امتیاز این سؤال از دست رفت. هر وقت آماده بودید ادامه دهید.</p><button class="secondary-btn ga-start" id="hp-cont">' + (last ? '▶ مشاهدهٔ نتیجه' : '▶ ادامهٔ آزمون') + '</button>';
+      card.appendChild(w);
+      document.getElementById('hp-cont').addEventListener('click', function () { if (hpS.phase !== 'play') return; if (last) hpShowResult(); else { hpS.i++; hpShowQ(); } });
+    }
+    return;
+  }
   hpAdvance = setTimeout(function () {
     if (currentTab !== 'hifz-plan' || hpS.phase !== 'play') return;
     if (last) hpShowResult(); else { hpS.i++; hpShowQ(); }
@@ -24125,5 +24381,27 @@ function hpShowSelfCheck(kind) {
   document.getElementById('hp-self-no').addEventListener('click', hpOpen);
 }
 
+
+/* آزمون‌های زمان‌دار: وقتی اپ از جلوی چشم برود (تماس و...) سؤال جاری سوخته می‌شود */
+function qzInterrupt() { try { cnInterrupt(); } catch (e) {} try { hpInterrupt(); } catch (e) {} }
+document.addEventListener('visibilitychange', function () { if (document.hidden) qzInterrupt(); });
+window.addEventListener('pagehide', qzInterrupt);
+// اپ اندروید: وقتی بخش بومی بگوید گوشی زنگ می‌خورد یا در تماس است (یا اپ به پس‌زمینه رفت)، همان سؤال سوخته می‌شود
+try {
+  const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (capApp && capApp.addListener) {
+    capApp.addListener('appStateChange', function (s) { if (s && s.isActive === false) qzInterrupt(); });
+    capApp.addListener('pause', qzInterrupt);
+  }
+} catch (e) {}
+setInterval(function () {
+  try {
+    const active = (cnS.phase === 'play' && !cnS.locked) || (hpS.phase === 'play' && !hpS.locked);
+    if (!active) return;
+    const hub = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ArefHub;
+    if (!hub || typeof hub.callState !== 'function') return;
+    hub.callState().then(function (r) { if (r && (r.mode === 1 || r.mode === 2)) qzInterrupt(); }).catch(function () {});
+  } catch (e) {}
+}, 500);
 
 window.__arefBooted = true;

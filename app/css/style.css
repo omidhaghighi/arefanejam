@@ -6386,3 +6386,26 @@ body.dark-mode .fkc-ch { color: var(--gold-light); }
 .fk-t3.fk-off { opacity: .5; filter: grayscale(.8); }
 .fkc-tile.fkc-act { cursor: pointer; }
 .fkc-tile.fkc-act:active { transform: scale(.97); }
+
+/* حضور و غیاب: شمارنده‌های قابل‌لمس (فیلتر) */
+button.stu-att-cnt { font: inherit; cursor: pointer; color: inherit; }
+.stu-att-cnt.on { outline: 2px solid var(--ac); }
+/* امتیازِ لمس‌شدنی در کارنامه */
+.fkc-pt-link { cursor: pointer; text-decoration: underline dotted; }
+/* ورودی امتیاز با + و − */
+.fk-step { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0; }
+.fk-step-b { width: 52px; height: 52px; border-radius: 14px; border: 1px solid rgba(0,0,0,.15); background: var(--card-bg); font-size: 28px; font-weight: 700; line-height: 1; cursor: pointer; color: inherit; }
+.fk-step-b:active { transform: scale(.94); }
+.fk-step-v { width: 90px; height: 52px; text-align: center; font-size: 24px; font-weight: 700; border-radius: 14px; border: 1px solid rgba(0,0,0,.15); background: transparent; color: inherit; }
+
+/* می‌خواهم حافظ شوم: قرائت درس و آی‌دی */
+.hp-au, .hp-id { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(0,0,0,.15); }
+.hp-id-code { font-size: 22px; font-weight: 700; letter-spacing: 2px; text-align: center; padding: 10px; margin: 8px 0; border-radius: 12px; background: rgba(0,0,0,.05); user-select: all; }
+
+/* تایمر انتظار مسابقه */
+.cn-wait-t { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 2px; }
+.cn-wait-t span { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 8px 6px; border-radius: 12px; background: rgba(0,0,0,.06); }
+.cn-wait-t b { font-size: 24px; line-height: 1.1; }
+.cn-wait-t small { font-size: 11px; opacity: .75; }
+.cn-wait-t i { font-style: normal; font-size: 22px; font-weight: 700; }
+.cn-wait-lbl { margin: 6px 0 0; font-weight: 700; }
