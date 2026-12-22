@@ -23810,10 +23810,16 @@ function hpData() {
 }
 
 // درس: از آیهٔ cursor شروع می‌شود؛ واحد «آیه» یا «صفحه» (مصحف عثمان طاها)
-function hpLessonFrom(F, cursor, unit, amount) {
+function hpAmText(p) { return hpFa(p.amount + (p.unit === 'page' ? ' صفحه' : p.unit === 'line' ? ' خط' : ' آیه')); }
+function hpLessonFrom(F, cursor, unit, amount, ln) {
   if (cursor >= F.length) return null;
   let to;
-  if (unit === 'page') {
+  if (unit === 'line') {
+    if (!ln) return null;
+    const end = ln.s[cursor] + amount - 1;
+    to = cursor;
+    while (to + 1 < F.length && ln.e[to + 1] <= end) to++;
+  } else if (unit === 'page') {
     const ep = F[cursor].p + amount - 1;
     to = cursor;
     while (to + 1 < F.length && F[to + 1].p <= ep) to++;
@@ -23842,7 +23848,7 @@ function hpSync(plan, D) {
     plan.cur = null;
   }
   if (!plan.cur && plan.cursor < F.length) {
-    const L = hpLessonFrom(F, plan.cursor, plan.unit, plan.amount);
+    const L = hpLessonFrom(F, plan.cursor, plan.unit, plan.amount, D.ln);
     if (L) plan.cur = { from: L.from, to: L.to, next: L.next, assigned: today, dailyOk: false, dailyScore: 0, revDate: '', revScore: 0, doneDate: '' };
   }
   hpSave(plan);
@@ -23953,6 +23959,60 @@ function hpBuild(D, poolIdx) {
 /* ---------- صفحه‌ها ---------- */
 function hpSet(html) { const r = hpRoot(); if (r) r.innerHTML = html; try { const sc = document.querySelector('.tab-panel.active'); if (sc) sc.scrollTop = 0; window.scrollTo(0, 0); } catch (e) {} }
 
+var HP_KIDS_KEY = 'arefanejam_hifz_kids';
+function hpKids() { try { return JSON.parse(localStorage.getItem(HP_KIDS_KEY) || '[]'); } catch (e) { return []; } }
+function hpKidsSave(a) { try { localStorage.setItem(HP_KIDS_KEY, JSON.stringify(a)); } catch (e) {} }
+function hpParentButton() {
+  const r = hpRoot(); if (!r) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'secondary-btn hp-gap'; b.textContent = '👨‍👩‍👧 رصد حفظ فرزند (والدین)';
+  b.addEventListener('click', hpParent); r.appendChild(b);
+}
+function hpParent() {
+  hpStop(); hpS.phase = 'parent';
+  hpSet('<div class="ga-card hp-card"><h3 class="ga-title">رصد حفظ فرزند</h3><p class="muted-text small">آی‌دی حفظ فرزند را وارد کنید (فرزند باید در گوشی خودش «ساخت آی‌دی» را زده باشد). فقط مشاهده است و چیزی تغییر نمی‌کند.</p>' +
+    '<input type="text" inputmode="numeric" dir="ltr" class="hp-inp" id="hp-kid" placeholder="کد فرزند">' +
+    '<button type="button" class="secondary-btn ga-start" id="hp-kid-go">مشاهده</button><div id="hp-kid-list"></div>' +
+    '<button type="button" class="secondary-btn hp-gap" id="hp-kid-back">بازگشت</button></div><div id="hp-kid-out"></div>');
+  const list = document.getElementById('hp-kid-list');
+  hpKids().forEach(function (c) {
+    const v = document.createElement('button'), x = document.createElement('button');
+    v.type = x.type = 'button'; v.className = x.className = 'secondary-btn hp-gap';
+    v.textContent = '👦 ' + hpCodeFmt(c); x.textContent = '✖ حذف این کد از فهرست';
+    v.addEventListener('click', function () { hpKidShow(c); });
+    x.addEventListener('click', function () { hpKidsSave(hpKids().filter(function (k) { return k !== c; })); hpParent(); });
+    list.appendChild(v); list.appendChild(x);
+  });
+  document.getElementById('hp-kid-go').addEventListener('click', function () { hpKidShow(hpCodeClean(document.getElementById('hp-kid').value)); });
+  document.getElementById('hp-kid-back').addEventListener('click', hpOpen);
+}
+async function hpKidShow(code) {
+  const out = document.getElementById('hp-kid-out'); if (!out) return;
+  const say = function (m) { out.innerHTML = '<div class="ga-card"><p class="muted-text">' + hpEsc(m) + '</p></div>'; };
+  if (code.length !== 10 && code.length !== 12) return say('کد را کامل وارد کنید.');
+  if (navigator.onLine === false) return say('اینترنت وصل نیست.');
+  say('در حال دریافت…');
+  try {
+    const r = await cnPost('/hifz/load', { code: code });
+    const p = r && r.data, D = hpS.D, F = D.flat;
+    if (!p || p.v !== 1) return say('اطلاعات این کد معتبر نیست.');
+    const c = p.cur, done = (p.passed || []).slice();
+    if (c && c.doneDate) done.push({ from: c.from, to: c.to, date: c.doneDate });
+    const n = done.reduce(function (t, l) { return t + l.to - l.from + 1; }, 0);
+    const at = F[Math.min(F.length - 1, c ? c.from : p.cursor)];
+    const juz = Math.min(30, Math.max(1, Math.floor((at.p - 2) / 20) + 1));
+    const i = Math.min(F.length - 1, c ? c.from : p.cursor);
+    const row = function (k, v) { return '<p><b>' + k + ':</b> ' + hpEsc(v) + '</p>'; };
+    out.innerHTML = '<div class="ga-card hp-card">' +
+      row('برنامه', (p.enabled ? 'فعال' : 'غیرفعال') + '، روزی ' + hpAmText(p)) +
+      row('جایگاه فعلی', hpLabel(D, i, c ? c.to : i) + ' (جزء ' + hpFa(juz) + '، صفحهٔ ' + hpFa(at.p) + ')') +
+      row('درس فعلی', !c ? 'تعیین نشده' : c.doneDate ? 'کامل شده' : c.dailyOk ? 'آزمون روزانه قبول؛ مرور مانده' : 'هنوز آزمون نداده') +
+      row('درس‌های گذرانده', hpFa(done.length) + ' درس، ' + hpFa(n) + ' آیه') +
+      row('امتیاز', hpFa(p.points || 0)) +
+      '<p><b>آخرین درس‌ها:</b></p>' + (done.slice(-5).reverse().map(function (l) { return '<p class="small">' + hpEsc(hpFa(l.date)) + ' — ' + hpEsc(hpLabel(D, l.from, l.to)) + '</p>'; }).join('') || '<p class="small">هنوز درسی کامل نشده.</p>') + '</div>';
+    if (hpKids().indexOf(code) < 0) hpKidsSave(hpKids().concat(code));
+  } catch (e) { say((e && e.serverMsg) ? e.message : 'دریافت انجام نشد؛ کد و اینترنت را بررسی کنید.'); }
+}
 async function hpOpen() {
   hpStop();
   hpS = { phase: 'home' };
@@ -23961,11 +24021,15 @@ async function hpOpen() {
   const D = await hpData();
   if (currentTab !== 'hifz-plan') return;
   if (!D) { root.innerHTML = '<div class="ga-card"><p class="muted-text">متن قرآن در دسترس نیست. اپ را یک‌بار با اینترنت باز کنید.</p></div>'; return; }
+  if (!D.ln) { try { D.ln = await (await fetch('data/hifz-lines.json')).json(); } catch (e) {} }
+  if (currentTab !== 'hifz-plan') return;
   hpS.D = D;
   let plan = hpLoad();
+  if (plan && plan.unit === 'line' && !D.ln) { root.innerHTML = '<div class="ga-card"><p class="muted-text">اطلاعات خط‌ها بارگیری نشد؛ یک‌بار با اینترنت دوباره باز کنید.</p></div>'; return; }
   if (!plan) { hpShowSetup(false); return; }
   plan = hpSync(plan, D);
   hpShowHome(plan);
+  hpParentButton();
 }
 
 function hpShowSetup(edit) {
@@ -23978,9 +24042,11 @@ function hpShowSetup(edit) {
     '<div class="ga-hero">🌙</div><h3 class="ga-title">' + (edit ? 'تغییر برنامهٔ حفظ' : 'می‌خواهم حافظ شوم') + '</h3>' +
     '<p class="muted-text small">' + (edit ? 'تغییر مقدار فقط روی درس‌های بعدی اثر می‌گذارد.' : 'برنامهٔ روزانهٔ خودتان را مشخص کنید؛ هر روز یک درس می‌گیرید و از آن آزمون می‌دهید. ترتیب درس‌ها مطابق مصحف عثمان طاها است.') + '</p>' +
     '<p class="hp-lab">واحد درس روزانه</p>' +
-    '<div class="hp-seg"><button type="button" class="hp-seg-b' + (unit === 'ayah' ? ' on' : '') + '" data-u="ayah">چند آیه</button><button type="button" class="hp-seg-b' + (unit === 'page' ? ' on' : '') + '" data-u="page">چند صفحه</button></div>' +
+    '<div class="hp-seg"><button type="button" class="hp-seg-b' + (unit === 'ayah' ? ' on' : '') + '" data-u="ayah">چند آیه</button><button type="button" class="hp-seg-b' + (unit === 'page' ? ' on' : '') + '" data-u="page">چند صفحه</button><button type="button" class="hp-seg-b' + (unit === 'line' ? ' on' : '') + '" data-u="line">چند خط</button></div>' +
     '<p class="hp-lab" id="hp-am-lab"></p>' +
     '<input type="number" inputmode="numeric" id="hp-am" class="hp-inp" min="1" value="' + amount + '">' +
+    '<div class="hp-seg hidden" id="hp-pm"><button type="button" class="hp-seg-b" data-d="-1">➖</button><button type="button" class="hp-seg-b" data-d="1">➕</button></div>' +
+    '<p class="muted-text small hidden" id="hp-ln-note">هر درس با آیهٔ کامل تمام می‌شود؛ اگر یک آیه از این تعداد خط بلندتر باشد، همان یک آیه درس می‌شود.</p>' +
     (edit ? '' :
       '<div id="hp-st-ayah"><p class="hp-lab">شروع از کدام سوره و آیه؟</p>' +
       '<select id="hp-sur" class="hp-inp">' + opts + '</select>' +
@@ -23992,22 +24058,24 @@ function hpShowSetup(edit) {
     (edit ? '<button class="secondary-btn hp-gap" id="hp-reset">🗑 پاک‌کردن برنامه و شروع دوباره</button>' : '') +
     (edit ? '<button class="secondary-btn hp-gap" id="hp-cancel">انصراف</button>' : '') +
     '</div>' + (edit ? '' : '<div class="ga-card hp-card">' + hpRestoreBoxHtml() + '</div>'));
-  if (!edit) hpBindRestore();
+  if (!edit) { hpBindRestore(); hpParentButton(); }
   const root = hpRoot();
   let curUnit = unit;
   const sync = function () {
-    root.querySelectorAll('.hp-seg-b').forEach(function (b) { b.classList.toggle('on', b.dataset.u === curUnit); });
-    document.getElementById('hp-am-lab').textContent = curUnit === 'page' ? 'هر روز چند صفحه؟' : 'هر روز چند آیه؟';
+    root.querySelectorAll('[data-u]').forEach(function (b) { b.classList.toggle('on', b.dataset.u === curUnit); });
+    document.getElementById('hp-am-lab').textContent = curUnit === 'page' ? 'هر روز چند صفحه؟' : curUnit === 'line' ? 'هر روز چند خط؟' : 'هر روز چند آیه؟';
+    ['hp-pm', 'hp-ln-note'].forEach(function (id) { document.getElementById(id).classList.toggle('hidden', curUnit !== 'line'); });
     const a = document.getElementById('hp-st-ayah'), p = document.getElementById('hp-st-page');
-    if (a) a.classList.toggle('hidden', curUnit !== 'ayah');
+    if (a) a.classList.toggle('hidden', curUnit === 'page');
     if (p) p.classList.toggle('hidden', curUnit !== 'page');
   };
-  root.querySelectorAll('.hp-seg-b').forEach(function (b) { b.addEventListener('click', function () { curUnit = b.dataset.u; sync(); }); });
+  root.querySelectorAll('[data-d]').forEach(function (b) { b.addEventListener('click', function () { const i = document.getElementById('hp-am'); i.value = Math.min(150, Math.max(1, (Math.floor(Number(i.value)) || 1) + Number(b.dataset.d))); }); });
+  root.querySelectorAll('[data-u]').forEach(function (b) { b.addEventListener('click', function () { curUnit = b.dataset.u; sync(); }); });
   sync();
   const err = function (m) { const e = document.getElementById('hp-err'); if (e) { e.textContent = m; e.classList.remove('hidden'); } };
   document.getElementById('hp-go').addEventListener('click', function () {
     const am = Math.floor(Number(document.getElementById('hp-am').value));
-    if (!(am >= 1) || am > (curUnit === 'page' ? 100 : 500)) { err(curUnit === 'page' ? 'تعداد صفحه را بین ۱ تا ۱۰۰ بنویسید.' : 'تعداد آیه را بین ۱ تا ۵۰۰ بنویسید.'); return; }
+    if (!(am >= 1) || am > (curUnit === 'page' ? 100 : curUnit === 'line' ? 150 : 500)) { err(curUnit === 'line' ? 'تعداد خط را بین ۱ تا ۱۵۰ بنویسید.' : curUnit === 'page' ? 'تعداد صفحه را بین ۱ تا ۱۰۰ بنویسید.' : 'تعداد آیه را بین ۱ تا ۵۰۰ بنویسید.'); return; }
     const F = D.flat;
     if (edit) {
       const plan = hpLoad(); if (!plan) { hpShowSetup(false); return; }
@@ -24016,7 +24084,7 @@ function hpShowSetup(edit) {
       hpSave(plan); hpOpen(); return;
     }
     let cursor = 0;
-    if (curUnit === 'ayah') {
+    if (curUnit !== 'page') {
       const s = Number(document.getElementById('hp-sur').value), a = Math.floor(Number(document.getElementById('hp-ay').value));
       const cnt = (D.meta.counts && D.meta.counts[s - 1]) || 1;
       if (!(a >= 1) || a > cnt) { err('این سوره ' + hpFa(cnt) + ' آیه دارد؛ شمارهٔ آیه را درست بنویسید.'); return; }
@@ -24047,7 +24115,7 @@ function hpShowHome(plan) {
     '<button type="button" class="hp-sw' + (plan.enabled ? ' on' : '') + '" id="hp-toggle" aria-label="فعال/غیرفعال"><i></i></button></div>';
   const stats = '<div class="hp-stats"><div><span>' + hpFa(plan.passed.length + ((c && c.doneDate) ? 1 : 0)) + '</span><small>درس گذرانده</small></div>' +
     '<div><span>' + hpFa(plan.points) + '</span><small>امتیاز</small></div>' +
-    '<div><span>' + hpFa(plan.unit === 'page' ? plan.amount + ' صفحه' : plan.amount + ' آیه') + '</span><small>هر روز</small></div></div>';
+    '<div><span>' + hpAmText(plan) + '</span><small>هر روز</small></div></div>';
   let body = '';
   if (!plan.enabled) {
     body = '<div class="ga-card hp-card"><p class="muted-text">برنامه فعلاً غیرفعال است؛ درس و آزمونی داده نمی‌شود و پیشرفت شما نگه داشته شده است. هر وقت خواستید دوباره فعالش کنید.</p></div>';
@@ -24086,6 +24154,7 @@ function hpShowHome(plan) {
       hpS.rec = rid;
       const rn = document.getElementById('hp-au-rn'); if (rn) rn.textContent = reciterNameById(rid);
     });
+    hpPlayerOpts(aup);
     aup.addEventListener('click', function () {
       if (hpAudio && aup.textContent.indexOf('توقف') >= 0) { hpPlayStop(); const e = document.getElementById('hp-au-st'); if (e) e.textContent = ''; return; }
       hpPlayLesson(c.from, c.to, hpS.rec || currentReciter || 'ar.alafasy');
@@ -24120,6 +24189,24 @@ function hpPlayStop() {
   if (hpAudioUrl) { try { URL.revokeObjectURL(hpAudioUrl); } catch (e) {} hpAudioUrl = null; }
   const b = document.getElementById('hp-au-play'); if (b) b.textContent = '▶ پخش قرائت درس';
 }
+function hpSpeed() { try { return Number(localStorage.getItem('arefanejam_hifz_speed')) || 1; } catch (e) { return 1; } }
+var hpLoop = false;
+function hpPlayerOpts(after) {
+  const box = document.createElement('div');
+  box.innerHTML = '<p class="hp-lab">سرعت قرائت</p><div class="hp-seg" dir="ltr">' + [0.75, 1, 1.25, 1.5, 1.75, 2].map(function (v) {
+    return '<button type="button" class="hp-seg-b' + (v === hpSpeed() ? ' on' : '') + '" data-sp="' + v + '">' + hpFa(v) + 'x</button>'; }).join('') +
+    '</div><button type="button" class="secondary-btn hp-gap" id="hp-loop"></button>';
+  after.parentNode.insertBefore(box, after.nextSibling);
+  const lb = box.querySelector('#hp-loop');
+  const paint = function () { lb.textContent = hpLoop ? '🔁 تکرار خودکار: روشن' : '🔁 تکرار خودکار: خاموش'; };
+  hpLoop = false; paint();
+  lb.addEventListener('click', function () { hpLoop = !hpLoop; paint(); });
+  box.querySelectorAll('[data-sp]').forEach(function (b) { b.addEventListener('click', function () {
+    try { localStorage.setItem('arefanejam_hifz_speed', b.dataset.sp); } catch (e) {}
+    if (hpAudio) { hpAudio.defaultPlaybackRate = hpAudio.playbackRate = hpSpeed(); }
+    box.querySelectorAll('[data-sp]').forEach(function (x) { x.classList.toggle('on', x === b); });
+  }); });
+}
 async function hpPlayLesson(from, to, reciter) {
   hpPlayStop();
   const sess = hpAudioSess;
@@ -24128,6 +24215,8 @@ async function hpPlayLesson(from, to, reciter) {
   try { hpAudio.src = SILENT_WAV_URI; const pr = hpAudio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
   const st = function (m) { const e = document.getElementById('hp-au-st'); if (e) e.textContent = m; };
   const btn = document.getElementById('hp-au-play'); if (btn) btn.textContent = '⏹ توقف';
+  do {
+  let played = false;
   for (let i = from; i <= to; i++) {
     if (sess !== hpAudioSess) return;
     const g = i + 1;
@@ -24141,12 +24230,15 @@ async function hpPlayLesson(from, to, reciter) {
     else { st('اینترنت وصل نیست و صوت این آیه روی گوشی ذخیره نشده است.'); hpPlayStop(); return; }
     if (i < to && navigator.onLine !== false) { ensureAyahCached(reciter, g + 1, 20000); }
     await new Promise(function (res) {
-      hpAudio.onended = res; hpAudio.onerror = res;
+      hpAudio.onended = function () { played = true; res(); }; hpAudio.onerror = res;
       hpAudio.src = src;
+      hpAudio.defaultPlaybackRate = hpAudio.playbackRate = hpSpeed();
       const pr = hpAudio.play(); if (pr && pr.catch) pr.catch(res);
     });
     if (hpAudioUrl) { try { URL.revokeObjectURL(hpAudioUrl); } catch (e) {} hpAudioUrl = null; }
   }
+  if (!played) break;
+  } while (hpLoop && sess === hpAudioSess);
   if (sess === hpAudioSess) { st('✅ قرائت درس تمام شد.'); hpPlayStop(); }
 }
 
@@ -24154,8 +24246,8 @@ async function hpPlayLesson(from, to, reciter) {
 var HP_CODE_KEY = 'arefanejam_hifz_code';
 var hpPushTimer = null;
 function hpCode() { try { return localStorage.getItem(HP_CODE_KEY) || ''; } catch (e) { return ''; } }
-function hpCodeFmt(c) { return String(c || '').replace(/(.{4})(?=.)/g, '$1-'); }
-function hpCodeClean(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function hpCodeFmt(c) { c = String(c || ''); return c.length === 10 ? c : c.replace(/(.{4})(?=.)/g, '$1-'); }
+function hpCodeClean(c) { return String(c || '').replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function hpQueuePush() {
   if (!hpCode()) return;
   if (hpPushTimer) clearTimeout(hpPushTimer);
@@ -24171,6 +24263,30 @@ async function hpPushNow() {
   }
 }
 
+async function hpLogout() {
+  let saved = false;
+  if (hpCode() && navigator.onLine !== false) { try { await cnPost('/hifz/save', { code: hpCode(), data: hpLoad() }); saved = true; } catch (e) {} }
+  if (!confirm(saved ? 'از حساب خارج می‌شوید و اطلاعات حفظ از این گوشی پاک می‌شود. آی‌دی خود را یادداشت کرده‌اید؟' : 'هشدار: آخرین پیشرفت روی سایت ذخیره نشده و با خروج ممکن است از بین برود. خارج می‌شوید؟')) return;
+  if (hpPushTimer) clearTimeout(hpPushTimer);
+  hpStop();
+  try { localStorage.removeItem(HP_KEY); localStorage.removeItem(HP_CODE_KEY); } catch (e) {}
+  hpOpen();
+}
+function hpAddLogout(box) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'secondary-btn hp-gap'; b.textContent = '🚪 خروج از حساب';
+  b.addEventListener('click', hpLogout); box.appendChild(b);
+  const code = hpCode();
+  if (code.length !== 12) return;
+  const n = document.createElement('button');
+  n.type = 'button'; n.className = 'secondary-btn hp-gap'; n.textContent = '🔢 دریافت آی‌دی ۱۰ رقمی';
+  n.addEventListener('click', async function () {
+    n.disabled = true;
+    try { const r = await cnPost('/hifz/create', { data: hpLoad() }); if (String(r.code).length === 10) { localStorage.setItem(HP_CODE_KEY, r.code); hpRenderIdBox(); return; } n.textContent = 'اول افزونهٔ سایت را بروز کنید'; }
+    catch (e) { n.disabled = false; n.textContent = 'انجام نشد؛ دوباره بزنید'; }
+  });
+  box.appendChild(n);
+}
 function hpRenderIdBox() {
   const box = document.getElementById('hp-id-box'); if (!box) return;
   const code = hpCode();
@@ -24182,6 +24298,7 @@ function hpRenderIdBox() {
       const st = document.getElementById('hp-id-st');
       try { navigator.clipboard.writeText(hpCodeFmt(code)).then(function () { if (st) st.textContent = 'کپی شد.'; }, function () { if (st) st.textContent = 'کپی نشد؛ آی‌دی را دستی یادداشت کنید.'; }); } catch (e) { if (st) st.textContent = 'کپی نشد؛ آی‌دی را دستی یادداشت کنید.'; }
     });
+    hpAddLogout(box);
     hpQueuePush();
   } else {
     box.innerHTML = '<div class="hp-id"><p class="hp-lab">🆔 آی‌دی حفظ</p><small class="muted-text">با ساخت آی‌دی، پیشرفت حفظ شما روی سایت هم نگه‌داری می‌شود و با گوشی جدید می‌توانید ادامه دهید. (نیاز به اینترنت)</small>' +
@@ -24196,12 +24313,13 @@ function hpRenderIdBox() {
         hpRenderIdBox();
       } catch (e) { b.disabled = false; b.textContent = '🆔 ساخت آی‌دی'; er.textContent = (e && e.serverMsg) ? e.message : 'ساخت آی‌دی انجام نشد؛ دوباره تلاش کنید.'; er.classList.remove('hidden'); }
     });
+    hpAddLogout(box);
   }
 }
 // بازیابی با آی‌دی (در صفحهٔ شروع برنامه، برای گوشی جدید)
 function hpRestoreBoxHtml() {
   return '<div class="hp-id"><p class="hp-lab">🆔 قبلاً برنامهٔ حفظ داشتید؟</p><small class="muted-text">آی‌دی حفظ خود را وارد کنید تا ادامهٔ برنامه برگردد.</small>' +
-    '<input type="text" id="hp-id-in" class="hp-inp" dir="ltr" placeholder="XXXX-XXXX-XXXX" autocomplete="off">' +
+    '<input type="text" id="hp-id-in" class="hp-inp" dir="ltr" placeholder="کد ۱۰ رقمی" autocomplete="off">' +
     '<button class="secondary-btn hp-gap" id="hp-id-restore" type="button">♻️ بازیابی پیشرفت</button><p class="cn-note cn-warn hidden" id="hp-id-rerr"></p></div>';
 }
 function hpBindRestore() {
@@ -24209,7 +24327,7 @@ function hpBindRestore() {
   b.addEventListener('click', async function () {
     const er = document.getElementById('hp-id-rerr'), code = hpCodeClean(document.getElementById('hp-id-in').value);
     const bad = function (m) { er.textContent = m; er.classList.remove('hidden'); b.disabled = false; b.textContent = '♻️ بازیابی پیشرفت'; };
-    if (code.length < 12) { bad('آی‌دی را کامل وارد کنید.'); return; }
+    if (code.length !== 10 && code.length !== 12) { bad('آی‌دی را کامل وارد کنید.'); return; }
     if (navigator.onLine === false) { bad('اینترنت وصل نیست.'); return; }
     b.disabled = true; b.textContent = 'در حال بازیابی…';
     try {
